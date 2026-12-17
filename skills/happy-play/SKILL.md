@@ -1,6 +1,6 @@
 ---
 name: happy-play
-version: "0.7.0"
+version: "0.8.0"
 description: 在用户电脑上生成本地 HTML 回合制或实时游戏，与当前 ChatGPT 对话一起玩、聊天和调整队友策略，或检查 HappyPlay 本地连接。
 ---
 

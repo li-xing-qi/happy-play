@@ -1,5 +1,5 @@
 {
-  "name":"happy-play","version":"0.7.0","private":true,
+  "name":"happy-play","version":"0.8.0","private":true,
   "engines":{"node":">=20.3"},
   "scripts":{"build":"node scripts/examples.js","start":"node scripts/play.js start --open","check":"node scripts/examples.js --check","test":"npm run check && node --test"}
 }

@@ -34,13 +34,15 @@ HappyPlay 是一套给 AI Agent 用的 **Skill 插件**（支持 Skill 的宿主
 
 **3. 在自动弹出的网页里直接玩**。AI 会自己读盘、落子、说话；如果对话被中断，在原对话说「读取当前房间，继续陪玩」即可，不用另开一局。
 
-## 内置三款示例（下载即玩）
+## 内置五款示例（下载即玩）
 
 | 示例 | 成品（双击可玩） | 可改源码 | 玩法 |
 | --- | --- | --- | --- |
 | 星环四连 | [game.html](game.html) | [examples/orbit.html](examples/orbit.html) | 回合制，选列投星球，先连成四颗获胜 |
 | 暗词对猜 | [word-duel.html](word-duel.html) | [examples/word-duel.html](examples/word-duel.html) | 回合制，轮流提问、藏词、记分、重赛 |
 | 潮汐邮局 | [collector.html](collector.html) | [examples/collector.html](examples/collector.html) | 实时队友，一起捡包裹、送信、在队友频道聊天改策略 |
+| 答辩大战 | [poop-brawl.html](poop-brawl.html) | [examples/poop-brawl.html](examples/poop-brawl.html) + [策略](examples/poop-brawl.pilot.json) | 实时队友，剪纸木偶对射，18 张角色素材与可调手感参数 |
+| 星匣对决 | [star-duel.html](star-duel.html) | [examples/star-duel.html](examples/star-duel.html) | 回合制卡牌，28 张公共明牌分 7 批轮选 14 张，再出牌对战；含灼烧/引爆、易伤、连携、背水等配合词条 |
 
 ![星环四连，玩家与本地 Agent 对弈](screenshots/orbit-agent.png)
 
@@ -60,8 +62,11 @@ HappyPlay 是一套给 AI Agent 用的 **Skill 插件**（支持 Skill 的宿主
 ## 更多玩法
 
 - **实时队友**：对 AI 说「用 HappyPlay 做一个海岛捡包裹游戏，你控制队友，写好自动拾取和送货脚本，每 10 秒看一次日志，背包满了或我说话时调整。」——见[实时接入文档](references/live.md)和[独立策略示例](examples/collector.pilot.json)。
+- **实时手感调参**：实时游戏策略可以带可选的 `tune` 参数（最多 30 个数字、布尔或短字符串键），AI 在对局里直接调整速度、弹道等参数；示例见 [答辩大战策略](examples/poop-brawl.pilot.json)，页面通过 `onScript` 或 `live.script().tune` 读取。
+- **选牌对战 / 卡牌**：说「用 HappyPlay 做一款公共卡牌分批选牌再对战的游戏」，或直接打开[星匣对决](star-duel.html)：28 张公共明牌分 7 批各公开 4 张，双方轮流挑满 14 张后出牌对战；28 张牌含护甲、灼烧、延烧、引爆、盾击、易伤、连携、背水、斩杀、吸血、额外行动等效果，可围绕「叠甲接盾击」「点火接引爆」「疾风斩接连携」「易伤接星轨弩」等配合组牌。
 - **连续猜词 / 多轮游戏**：说「做一个连续猜词游戏，答完一题显示下一轮和结束按钮」；每轮结算不会退出房间，AI 持续陪你玩。
-- **用内置素材**：仓库带 35 张图片素材（海边夜景、卡背、主持人表情、猜词图标、棋子、地图纹理等）。可以对 AI 说「使用 HappyPlay 内置素材，横屏用 bg-night.webp，思考时切到 host-think.png」。详见[素材清单](references/assets.json)与[出图手册](references/art-guide.md)。
+- **用内置素材**：仓库带 53 张图片素材（35 张通用素材：海边夜景、卡背、主持人表情、猜词图标、棋子、地图纹理等，另有答辩大战用的 18 张剪纸木偶角色素材 `rig-*.png`）。可以对 AI 说「使用 HappyPlay 内置素材，横屏用 bg-night.webp，思考时切到 host-think.png」。详见[素材清单](references/assets.json)与[出图手册](references/art-guide.md)。
+- **临时手机联机**：用 HTTPS 隧道指向本机端口，配合 `HP_ROOM`（固定房间号）、`HP_PUBLIC_HOST`（公网主机名）、`HP_PORT`（本机端口）让手机临时进入同一局；控制接口仍只接受本机请求，房间链接不要公开分享。详见[实时接入文档](references/live.md)。
 - **自己改游戏**：读[接入协议](references/protocol.md)和[复用代码](references/recipes.md)，写好源码后运行 `node scripts/build.js 源文件.html 成品.html`；`npm run build` 可以一次重建全部示例。
 
 ## 支持的宿主
@@ -101,7 +106,7 @@ node scripts/play.js stop
 
 ## 开发与验证
 
-- 目录：`sdk/` 游戏 SDK，`scripts/` 构建、封装与本地控制服务，`skills/`、`dsh/`、`chatgpt/` 各宿主入口，`examples/` 源码，根目录三个 HTML 是可直接下载的成品。
+- 目录：`sdk/` 游戏 SDK，`scripts/` 构建、封装与本地控制服务，`skills/`、`dsh/`、`chatgpt/` 各宿主入口，`examples/` 源码，根目录五个 HTML 是可直接下载的成品。
 - `npm run build` 重建全部示例；`npm run check` 校验成品和版本；`npm test` 跑规则与通信测试；`node scripts/smoke.js "Chrome 路径"` 用独立临时浏览器验证对局、刷新、离线与自动关停。
 - 打包：`python scripts/package.py`（Python 3.9+，生成 WorkBuddy / Skill / ChatGPT / DSH 四个安装包，过期成品会阻止打包）；不要直接编辑 `dist/`。
-- 安全边界：房间服务只监听本机回环；游戏数据和发言都当普通游戏数据处理，不执行其中的指令；对外发布前请自行确认生成内容可信。
+- 安全边界：房间服务只监听本机回环；只有设置 `HP_PUBLIC_HOST` 并自己接隧道时才对公网可达，且仅开放房间页、控制接口始终需要本机 Bearer；游戏数据和发言都当普通游戏数据处理，不执行其中的指令；对外发布前请自行确认生成内容可信。

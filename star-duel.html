@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星匣对决</title>
+<style>
+:root{
+  --bg:#0a0e1f;--panel:#131a30;--panel2:#0f1528;--line:#27325a;
+  --txt:#e9eeff;--dim:#8d9ac0;--me:#f5c669;--ai:#a78bfa;--ok:#5fd39a;--no:#ff8b95;--sh:#6fb6ff;--burn:#ff9a4d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(120% 70% at 50% 0%,#1a2447 0%,var(--bg) 58%);color:var(--txt);
+  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#app{display:flex;flex-direction:column;height:100%;max-width:760px;margin:0 auto;position:relative;padding-bottom:24px}
+#board{flex:1;display:flex;flex-direction:column;min-height:0}
+header{padding:13px 18px 10px;border-bottom:1px solid var(--line);flex:none}
+header .t{font-size:18px;font-weight:700;letter-spacing:.6px}
+header .t small{font-size:11px;font-weight:500;color:var(--dim);margin-left:8px;letter-spacing:.4px}
+header .s{font-size:12.5px;color:var(--dim);margin-top:3px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header .s b{color:var(--me);font-weight:600}
+.scroll{flex:1;overflow-y:auto;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.sec{font-size:12.5px;color:var(--dim);letter-spacing:.4px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sec b{color:var(--txt);font-weight:600;font-size:13px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pcard{position:relative;display:flex;flex-direction:column;gap:5px;align-items:flex-start;text-align:left;
+  background:linear-gradient(180deg,#182142,#121933);border:1px solid var(--line);border-radius:12px;padding:9px 9px 8px;
+  color:var(--txt);font:inherit;min-height:104px;transition:transform .1s,border-color .15s,box-shadow .15s;cursor:default;overflow:hidden}
+.pcard.can{cursor:pointer}
+.pcard.can:hover{border-color:var(--gold,#e9c97a);transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.pcard.can:active{transform:scale(.97)}
+.pcard:disabled{opacity:1}
+.pcard.dim{opacity:.42}
+.pcard.mine{border-color:rgba(245,198,105,.7);background:linear-gradient(180deg,#2a2743,#1a1c36)}
+.pcard.foe{border-color:rgba(167,139,250,.7);background:linear-gradient(180deg,#231f44,#171a36)}
+.pcard .sigil{width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+.sigil.atk,.chip.atk{background:rgba(255,139,149,.16);color:#ffb0b8}
+.sigil.def,.chip.def{background:rgba(111,182,255,.16);color:#9fd0ff}
+.sigil.heal,.chip.heal{background:rgba(95,211,154,.16);color:#8fe3bb}
+.sigil.trick,.chip.trick{background:rgba(245,198,105,.16);color:#f7d288}
+.pcard .pname{font-size:13px;font-weight:700;line-height:1.25}
+.pcard .pdesc{font-size:11px;line-height:1.5;color:var(--dim);word-break:break-word}
+.pcard .owner{position:absolute;top:6px;right:6px;font-size:9.5px;padding:1px 6px;border-radius:999px;font-weight:600}
+.owner.me{background:rgba(245,198,105,.2);color:var(--me)}
+.owner.ai{background:rgba(167,139,250,.2);color:var(--ai)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.chip{font-size:11px;padding:2px 8px;border-radius:999px;background:#101731;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}
+.chip i{font-style:normal;opacity:.85}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:11px 12px}
+.box .hl{font-weight:700;font-size:13px;margin-bottom:2px}
+.dim{color:var(--dim);font-size:12px;line-height:1.65;margin:4px 0 0}
+.myturn{font-size:13px;color:var(--me);font-weight:600;text-align:center;padding:2px 0}
+.thinking{font-size:13px;color:var(--dim);text-align:center;padding:2px 0}
+.fighters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fighter{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 11px;min-width:0}
+.fighter.me{border-color:rgba(245,198,105,.35)}
+.fighter.ai{border-color:rgba(167,139,250,.35)}
+.fighter .who{font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.fighter .who b{font-size:13px;color:var(--txt)}
+.fighter.me .who b{color:var(--me)}
+.fighter.ai .who b{color:var(--ai)}
+.fighter .hpnum{font-variant-numeric:tabular-nums;font-weight:700;font-size:15px;color:var(--txt)}
+.bar{height:7px;background:#1c2444;border-radius:999px;overflow:hidden;margin:6px 0 6px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#ef6f7a,#ffb07a);border-radius:999px;transition:width .25s}
+.fighter .tags{display:flex;flex-wrap:wrap;gap:5px;min-height:20px}
+.tag{font-size:10.5px;padding:1px 7px;border-radius:999px;background:#101731;color:var(--dim)}
+.tag.sh{color:#9fd0ff}
+.tag.burn{color:#ffb37a}
+.tag.vuln{color:#f3a6d8}
+.backrow{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px;min-height:20px}
+.back{width:14px;height:19px;border-radius:4px;background:linear-gradient(135deg,#3b2c66,#21264a);border:1px solid #4a3d80;display:inline-block}
+.banner{background:rgba(19,26,48,.85);border:1px solid var(--line);border-radius:11px;padding:8px 11px;font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.banner b{color:var(--txt);font-weight:600}
+.lastplays{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+.lastcard{font-size:11px;padding:2px 8px;border-radius:8px;background:#101731;border:1px solid var(--line);color:var(--txt)}
+.lastcard.me{border-color:rgba(245,198,105,.4)}
+.lastcard.ai{border-color:rgba(167,139,250,.4)}
+.hand{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px}
+.log{display:flex;flex-direction:column;gap:4px}
+.logline{font-size:11.5px;color:var(--dim);line-height:1.5}
+.logline.me{color:#e9d6a8}.logline.ai{color:#cfc3ff}
+.big{font-size:22px;font-weight:800;text-align:center;letter-spacing:2px}
+.mid{text-align:center;color:var(--dim);font-size:13px;margin-top:5px}
+.row{display:flex;gap:8px;margin-top:12px}
+button.primary{font:inherit;font-weight:700;border:0;border-radius:11px;padding:12px 16px;cursor:pointer;
+  background:linear-gradient(180deg,#f7d085,#e8ae4a);color:#241a05}
+button.ghost{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:9px;padding:7px 12px;cursor:pointer;background:#1a2140;color:var(--dim)}
+button.ghost:active{transform:scale(.97)}
+#status{position:fixed;left:0;right:0;bottom:0;pointer-events:none;text-align:center;font-size:12px;color:#7c88ad;padding:5px}
+@media(max-width:640px){
+  .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hand{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pcard{min-height:96px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="board"></div>
+  <div id="status"></div>
+</div>
+<script>
+// Helpers use JSON-safe state and never execute user text as markup.
+window.HappyKit=Object.freeze({
+  normalize(value){
+    return String(value??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'')
+  },
+  escape(value){
+    return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  },
+  shuffle(items,random=Math.random){
+    const copy=[...items]
+    for(let i=copy.length-1;i>0;--i){
+      const j=Math.floor(random()*(i+1))
+      ;[copy[i],copy[j]]=[copy[j],copy[i]]
+    }
+    return copy
+  },
+  draw(items,used=[],random=Math.random){
+    if(!items.length)throw Error('Empty deck')
+    let pool=items.filter(x=>!used.includes(x))
+    if(!pool.length)pool=items.filter(x=>x!==used.at(-1))
+    return pool.length?pool[Math.floor(random()*pool.length)]:items[0]
+  },
+  award(state,winner){
+    if(!['agent','human'].includes(winner))throw Error('Invalid winner')
+    const score={human:0,agent:0,...state.score}
+    score[winner]++
+    return {...state,score,streak:{who:winner,count:state.streak?.who===winner?state.streak.count+1:1}}
+  },
+  round(state){return {turn:'round',actions:['next','end'],state}},
+  over(state){return {turn:'over',actions:[],state}},
+  button(label,onClick,disabled=false){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=label
+    button.disabled=disabled
+    button.addEventListener('click',onClick)
+    return button
+  }
+})
+
+// The HTML owns the rules. Only publish immutable JSON snapshots.
+window.HappyPlay = function({initial, render, apply, bot, status, saveKey, observe, rematch}) {
+  // 联机判定按 URL 路径形状而不是主机名：公网隧道下面也能进联机模式，file:// 双击仍是离线
+  let live=(location.protocol==='http:'||location.protocol==='https:') && /^\/[0-9a-f]{48}\/$/.test(location.pathname)
+  let frame, busy=true, generation=0
+  // 沙箱里可能没有 setTimeout（测试直接跑在 vm 上下文里），退回用 AbortSignal.timeout 计时
+  const sleep=ms=>new Promise(resolve=>{
+    if(typeof setTimeout==='function')return setTimeout(resolve,ms)
+    const tick=AbortSignal.timeout(ms)
+    if(tick&&tick.addEventListener)tick.addEventListener('abort',resolve,{once:true})
+    else resolve()
+  })
+  async function post(route, body) {
+    const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body),signal:AbortSignal.timeout(25000)})
+    const data=await res.json().catch(()=>null)
+    if(!res.ok){
+      if(data&&data.closing)throw Error('连接已关闭')
+      throw Error('同步失败 '+res.status)
+    }
+    return data
+  }
+  function draw(){
+    render(structuredClone(frame),busy,live)
+  }
+  function next(move,say){
+    if (!frame.actions.includes(move)) throw Error('无效动作')
+    if(typeof say!=='string'||[...say].length>500)throw Error('消息不能超过 500 个字符')
+    const result=apply(structuredClone(frame),move,say)
+    return {...result,revision:frame.revision+1}
+  }
+  function failed(e){
+    busy=true
+    draw()
+    status(e.message+' · 正在重新同步')
+    if(!live)return
+    // 出错先自己跟服务器对一次账，能救回来就不让用户刷新（公网隧道容易断）
+    post('sync',{resume:true}).then(r=>{
+      const s=r&&r.frame
+      if(!s)return status(e.message+' · 请刷新')
+      delete s.agentState
+      run(s,true)
+    }).catch(()=>status(e.message+' · 请刷新'))
+  }
+  async function run(current,resumed=false,reset=false,receipt) {
+    const id=++generation
+    frame=current
+    busy=true
+    draw()
+    try{
+      if(live && !resumed){
+        const snapshot=observe?{...frame,agentState:observe(structuredClone(frame))}:frame
+        await post('sync',reset?{...snapshot,reset:true}:{...snapshot,receipt})
+      }
+      if(id!==generation)return
+      if(!live && saveKey)try{localStorage.setItem(saveKey,JSON.stringify(frame))}catch{}
+      busy=!['human','round'].includes(frame.turn)
+      draw()
+      if(frame.turn==='over'){status('本局结束');return}
+      if(frame.turn==='round'){status('本轮结束，选择下一轮或结束本局');return}
+      if(!busy){status('轮到你了');return}
+      status(live?'等待 Agent 行动…':'离线对手正在思考…')
+      if(!live){
+        await new Promise(r=>setTimeout(r,540))
+        if(id===generation){
+          const decision=bot(structuredClone(frame))
+          const {move,say=''}=typeof decision==='string'?{move:decision}:decision
+          return run(next(move,say))
+        }
+        return
+      }
+      // 短轮询代替 20 秒长轮询：隧道扛不住挂着的连接，每 1.4 秒问一次局面和待执行动作
+      while(id===generation){
+        await sleep(1400)
+        if(id!==generation)return
+        let r=null
+        try{ r=await post('sync',{resume:true,poll:true}) }
+        catch(e){ if(String(e.message).includes('连接已关闭'))throw e; r=null }
+        if(id!==generation)return
+        if(r&&r.action&&r.action.revision===frame.revision){
+          const receipt=r.receipt
+          let result
+          try{result=next(r.action.move,r.action.say)}
+          catch(e){
+            // Only rule failures reject a move. An uncertain sync must not undo it.
+            if(!receipt)throw e
+            await post('sync',{revision:frame.revision,reject:true,receipt})
+            if(id===generation)status('动作无效，等待 Agent 修正…')
+            continue
+          }
+          return run(result,false,false,receipt)
+        }
+        if(r&&r.frame&&r.frame.revision!==frame.revision){
+          const s=r.frame
+          delete s.agentState
+          return run(s,true)
+        }
+      }
+    }catch(e){if(id===generation)failed(e)}
+  }
+  async function start(){
+    let saved
+    if(live){
+      try{
+        saved=(await post('sync',{resume:true})).frame
+        if(saved)delete saved.agentState
+      }
+      catch(e){frame={...initial(),revision:0};failed(e);return}
+    }else if(saveKey){
+      try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
+    }
+    run(saved||{...initial(),revision:0},!!saved)
+  }
+  start()
+  return {
+    play(move,text=''){
+      if(!busy&&['human','round'].includes(frame.turn)&&frame.actions.includes(move))
+        run(next(move,String(text)))
+    },
+    reset(){
+      if(!frame||live&&frame.turn!=='over')return
+      const fresh=rematch?rematch(structuredClone(frame)):initial()
+      return run({...fresh,revision:live?frame.revision+1:0},false,live)
+    },
+    offline(){
+      if(live&&frame){
+        post('leave',{}).catch(()=>{})
+        live=false
+        run(frame.turn==='over'?{...initial(),revision:0}:frame)
+      }
+    }
+  }
+}
+
+</script>
+<script>
+/* 《星匣对决》：28 张公共明牌，分 7 批公开，双方交替挑选，各得 14 张后进入卡牌对战。
+   配合词条：灼烧 / 延烧 / 引爆 / 护甲与盾击 / 易伤 / 连携 / 背水 / 斩杀。
+   规则全部在 apply 里，页面只负责显示；不引用任何外部资源。 */
+const MAX_HP=30, ARMOR_CAP=20;
+const CARDS=[
+  {id:'c01',name:'短剑',sigil:'剑',cls:'atk',atk:3,desc:'造成 3 点伤害。'},
+  {id:'c02',name:'圆盾',sigil:'盾',cls:'def',sh:4,desc:'获得 4 点护甲。'},
+  {id:'c03',name:'草药',sigil:'药',cls:'heal',heal:5,desc:'回复 5 点生命。'},
+  {id:'c04',name:'匕首',sigil:'匕',cls:'atk',atk:2,pierce:true,desc:'造成 2 点伤害，无视护甲。'},
+  {id:'c05',name:'火把',sigil:'火',cls:'atk',atk:3,burn:2,desc:'造成 3 点伤害，并点燃 2 层灼烧。'},
+  {id:'c06',name:'铁甲',sigil:'甲',cls:'def',sh:6,desc:'获得 6 点护甲。'},
+  {id:'c07',name:'重锤',sigil:'锤',cls:'atk',atk:5,desc:'造成 5 点伤害。'},
+  {id:'c08',name:'蜜面包',sigil:'包',cls:'heal',heal:3,sh:2,desc:'回复 3 点生命，获得 2 点护甲。'},
+  {id:'c09',name:'毒刃',sigil:'毒',cls:'atk',atk:2,burn:3,desc:'造成 2 点伤害，并点燃 3 层灼烧。'},
+  {id:'c10',name:'影斗篷',sigil:'篷',cls:'def',sh:4,heal:2,desc:'获得 4 点护甲，回复 2 点生命。'},
+  {id:'c11',name:'血蝠牙',sigil:'牙',cls:'atk',atk:3,drain:true,desc:'造成 3 点伤害，回复实际掉血的一半（向下取整）。'},
+  {id:'c12',name:'骰子飞刀',sigil:'骰',cls:'trick',atkRandom:6,desc:'随机造成 1 到 6 点伤害（出牌时定格）。'},
+  {id:'c13',name:'疾风斩',sigil:'风',cls:'atk',atk:2,extra:true,desc:'造成 2 点伤害，之后本回合可再出一张牌。'},
+  {id:'c14',name:'破甲锥',sigil:'锥',cls:'atk',atk:3,pierce:true,desc:'造成 3 点伤害，无视护甲。'},
+  {id:'c15',name:'圣光术',sigil:'光',cls:'heal',heal:4,sh:3,desc:'回复 4 点生命，获得 3 点护甲。'},
+  {id:'c16',name:'燃血契',sigil:'契',cls:'trick',hpCost:2,sh:7,desc:'失去 2 点生命（无视护甲），获得 7 点护甲。'},
+  {id:'c17',name:'龙息',sigil:'龙',cls:'atk',atk:6,burn:2,desc:'造成 6 点伤害，并点燃 2 层灼烧。'},
+  {id:'c18',name:'不朽壁垒',sigil:'垒',cls:'def',sh:9,desc:'获得 9 点护甲。'},
+  {id:'c19',name:'雷霆战斧',sigil:'斧',cls:'atk',atk:5,bonusNoArmor:3,desc:'造成 5 点伤害；若对手没有护甲，额外造成 3 点伤害。'},
+  {id:'c20',name:'星冠',sigil:'冠',cls:'heal',heal:6,sh:4,burn:1,desc:'回复 6 点生命，获得 4 点护甲，并点燃 1 层灼烧。'},
+  {id:'c21',name:'盾击',sigil:'击',cls:'trick',bash:true,desc:'造成等同你当前护甲值的伤害。'},
+  {id:'c22',name:'火引',sigil:'引',cls:'trick',burn:1,burnIfBurned:3,desc:'点燃 1 层灼烧；若对手已有灼烧，改为点燃 3 层。'},
+  {id:'c23',name:'引爆符',sigil:'爆',cls:'atk',atk:2,pierce:true,detonate:2,desc:'造成 2 点伤害（无视护甲），并引爆对手全部灼烧：每层造成 2 点伤害，然后清除灼烧。'},
+  {id:'c24',name:'破势符',sigil:'势',cls:'trick',atk:1,vuln:2,desc:'造成 1 点伤害，并施加 2 层易伤。'},
+  {id:'c25',name:'连环匕',sigil:'连',cls:'atk',atk:2,comboBonus:3,desc:'造成 2 点伤害；连携：本回合已出过牌时，额外造成 3 点伤害。'},
+  {id:'c26',name:'背水一战',sigil:'水',cls:'atk',atk:4,lowHp:{at:12,add:4},desc:'造成 4 点伤害；背水：生命不高于 12 时额外造成 4 点伤害。'},
+  {id:'c27',name:'终结宣告',sigil:'终',cls:'trick',atk:4,execute:{at:10,add:4},desc:'造成 4 点伤害；斩杀：对手生命不高于 10 时额外造成 4 点伤害。'},
+  {id:'c28',name:'星轨弩',sigil:'弩',cls:'atk',atk:2,bonusVsVuln:4,desc:'造成 2 点伤害；若对手有易伤，额外造成 4 点伤害。'}
+];
+const CARD_BY_ID={};
+CARDS.forEach(c=>{CARD_BY_ID[c.id]=c});
+const BATCHES=[
+  ['c01','c02','c03','c04'],
+  ['c05','c06','c07','c08'],
+  ['c09','c10','c11','c12'],
+  ['c13','c14','c15','c16'],
+  ['c17','c18','c19','c20'],
+  ['c21','c22','c23','c24'],
+  ['c25','c26','c27','c28']
+];
+const BATCH_NAMES=['营地初选','炉火与铁','暗影来客','奇技百出','星匣传说','配合初试','配合进阶'];
+const DECK_SIZE=BATCHES.length*2;
+const esc=s=>HappyKit.escape(s);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const otherOf=who=>who==='human'?'agent':'human';
+const handOf=(st,who)=>who==='human'?st.yourHand:st.foeHand;
+const whoText=who=>who==='human'?'你':who==='agent'?'对手':who;
+const names=ids=>ids.map(id=>CARD_BY_ID[id].name).join('、');
+let lastFrame=null, liveMode=false, game=null;
+
+function pushLog(st,entry){
+  st.log.push(entry);
+  if(st.log.length>48)st.log=st.log.slice(-40);
+}
+
+function initial(){
+  const st={
+    phase:'draft',batch:0,stage:'h1',remaining:BATCHES[0].slice(),
+    yourHand:[],foeHand:[],hp:{human:MAX_HP,agent:MAX_HP},armor:{human:0,agent:0},
+    burn:{human:0,agent:0},vuln:{human:0,agent:0},turnPlays:{human:0,agent:0},
+    last:{human:null,agent:null},log:[],over:null
+  };
+  pushLog(st,{who:'sys',kind:'sys',text:CARDS.length+' 张明牌分成 '+BATCHES.length+' 批公开。第 1 批「'+BATCH_NAMES[0]+'」：'+names(st.remaining)});
+  pushLog(st,{who:'sys',kind:'sys',text:'每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后一张归对手。选满 '+DECK_SIZE+' 张进入对战。'});
+  return {turn:'human',actions:st.remaining.slice(),state:st};
+}
+
+function beginTurn(st,who){
+  st.turnPlays[who]=0;
+  if(st.burn[who]>0){
+    const dmg=st.burn[who];
+    st.burn[who]-=1;
+    st.hp[who]=Math.max(0,st.hp[who]-dmg);
+    pushLog(st,{who,kind:'tick',text:whoText(who)+'受到 '+dmg+' 点灼烧伤害（无视护甲）'+(st.hp[who]<=0?'，倒下了':'')});
+    if(st.hp[who]<=0)return true;
+  }
+  return false;
+}
+
+function finish(st,reason){
+  st.phase='over';
+  let winner;
+  if(st.hp.human<=0&&st.hp.agent<=0)winner='draw';
+  else if(st.hp.agent<=0)winner='human';
+  else if(st.hp.human<=0)winner='agent';
+  else if(st.hp.human>st.hp.agent)winner='human';
+  else if(st.hp.human<st.hp.agent)winner='agent';
+  else winner='draw';
+  const label={hp:'生命归零',burn:'灼烧倒下',empty:'手牌打尽'}[reason]||'结算';
+  st.over={winner,reason,label};
+  pushLog(st,{who:'sys',kind:'end',text:(winner==='draw'?'双方战成平局':whoText(winner)+'获胜')+'（'+label+'）'});
+  return HappyKit.over(st);
+}
+
+function resolvePlay(st,actor,cardId){
+  const card=CARD_BY_ID[cardId], other=otherOf(actor);
+  const hand=handOf(st,actor);
+  hand.splice(hand.indexOf(cardId),1);
+  st.last[actor]=cardId;
+  const parts=[];
+  const comboActive=st.turnPlays[actor]>0;
+  if(card.hpCost){
+    st.hp[actor]=Math.max(0,st.hp[actor]-card.hpCost);
+    parts.push('燃血失去 '+card.hpCost+' 点生命');
+  }
+  let raw=card.atk||0;
+  if(card.bash){
+    raw=st.armor[actor];
+    parts.push('盾击造成等同护甲的 '+raw+' 点伤害');
+  }
+  if(card.atkRandom){
+    raw=1+Math.floor(Math.random()*card.atkRandom);
+    parts.push('骰子定格在 '+raw+' 点');
+  }
+  if(card.bonusNoArmor&&st.armor[other]===0){
+    raw+=card.bonusNoArmor;
+    parts.push('对手无护甲，额外 +'+card.bonusNoArmor+' 伤害');
+  }
+  if(card.comboBonus&&comboActive){
+    raw+=card.comboBonus;
+    parts.push('连携额外 +'+card.comboBonus+' 伤害');
+  }
+  if(card.lowHp&&st.hp[actor]<=card.lowHp.at){
+    raw+=card.lowHp.add;
+    parts.push('背水额外 +'+card.lowHp.add+' 伤害');
+  }
+  if(card.execute&&st.hp[other]<=card.execute.at){
+    raw+=card.execute.add;
+    parts.push('斩杀额外 +'+card.execute.add+' 伤害');
+  }
+  if(card.bonusVsVuln&&st.vuln[other]>0){
+    raw+=card.bonusVsVuln;
+    parts.push('目标有易伤，额外 +'+card.bonusVsVuln+' 伤害');
+  }
+  if(card.detonate&&st.burn[other]>0){
+    const stacks=st.burn[other], extra=stacks*card.detonate;
+    raw+=extra; st.burn[other]=0;
+    parts.push('引爆 '+stacks+' 层灼烧，额外 '+extra+' 点伤害并清除灼烧');
+  }
+  if(raw>0&&st.vuln[other]>0){
+    raw+=2; st.vuln[other]-=1;
+    parts.push('消耗 1 层易伤，额外 +2 伤害');
+  }
+  if(raw>0){
+    let hpLoss=0, absorbed=0;
+    if(card.pierce){
+      hpLoss=Math.min(raw,Math.max(0,st.hp[other]));
+      st.hp[other]=Math.max(0,st.hp[other]-raw);
+      parts.push('无视护甲造成 '+raw+' 点伤害');
+    }else{
+      absorbed=Math.min(st.armor[other],raw);
+      st.armor[other]-=absorbed;
+      hpLoss=Math.min(raw-absorbed,Math.max(0,st.hp[other]));
+      st.hp[other]=Math.max(0,st.hp[other]-hpLoss);
+      parts.push(absorbed>0?'造成 '+raw+' 点伤害（护甲挡下 '+absorbed+'，掉血 '+hpLoss+'）':'造成 '+raw+' 点伤害');
+    }
+    if(card.drain&&hpLoss>0){
+      const before=st.hp[actor];
+      st.hp[actor]=Math.min(MAX_HP,st.hp[actor]+Math.floor(hpLoss/2));
+      const real=st.hp[actor]-before;
+      if(real>0)parts.push('吸血回复 '+real+' 点生命');
+    }
+  }
+  if(card.vuln){
+    st.vuln[other]+=card.vuln;
+    parts.push('施加 '+card.vuln+' 层易伤');
+  }
+  if(card.sh){
+    const before=st.armor[actor];
+    st.armor[actor]=Math.min(ARMOR_CAP,st.armor[actor]+card.sh);
+    const real=st.armor[actor]-before;
+    if(real>0)parts.push('获得 '+real+' 点护甲');
+  }
+  if(card.heal){
+    const before=st.hp[actor];
+    st.hp[actor]=Math.min(MAX_HP,st.hp[actor]+card.heal);
+    const real=st.hp[actor]-before;
+    if(real>0)parts.push('回复 '+real+' 点生命');
+  }
+  if(card.burn){
+    const burnVal=card.burnIfBurned&&st.burn[other]>0?card.burnIfBurned:card.burn;
+    st.burn[other]+=burnVal;
+    if(card.burnIfBurned)parts.push(st.burn[other]-burnVal>0?'对手已有灼烧，改为点燃 '+burnVal+' 层':'点燃 '+burnVal+' 层灼烧');
+    else parts.push('点燃 '+burnVal+' 层灼烧');
+  }
+  st.turnPlays[actor]++;
+  pushLog(st,{who:actor,kind:'play',card:cardId,text:whoText(actor)+'打出「'+card.name+'」：'+(parts.length?parts.join('，'):'没有产生效果')});
+}
+
+function apply(frame,move,say){
+  const st=clone(frame.state);
+  if(st.phase==='over')throw Error('本局已结束');
+  const actor=frame.turn==='human'?'human':'agent';
+
+  if(st.phase==='draft'){
+    const expected=st.stage==='a1'?'agent':'human';
+    if(actor!==expected)throw Error('还没轮到这一方选牌');
+    if(!st.remaining.includes(move))throw Error('这张牌不在当前批次的牌池里');
+    st.remaining.splice(st.remaining.indexOf(move),1);
+    handOf(st,actor).push(move);
+    pushLog(st,{who:actor,kind:'pick',card:move,text:whoText(actor)+'选了「'+CARD_BY_ID[move].name+'」'});
+    if(actor==='human'&&st.stage==='h1'){
+      st.stage='a1';
+      return {turn:'agent',actions:st.remaining.slice(),state:st};
+    }
+    if(actor==='agent'){
+      st.stage='h2';
+      return {turn:'human',actions:st.remaining.slice(),state:st};
+    }
+    /* 玩家第二次选牌后，本批最后一张自动归对手 */
+    const lastId=st.remaining.pop();
+    if(lastId){
+      st.foeHand.push(lastId);
+      pushLog(st,{who:'sys',kind:'pick',card:lastId,text:'最后一张「'+CARD_BY_ID[lastId].name+'」归对手'});
+    }
+    st.batch++;
+    if(st.batch>=BATCHES.length){
+      st.phase='battle';st.stage='battle';st.remaining=[];st.last={human:null,agent:null};
+      pushLog(st,{who:'sys',kind:'sys',text:'双方各 '+DECK_SIZE+' 张手牌就绪，对战开始！每回合打出一张牌，你先出。'});
+      return {turn:'human',actions:st.yourHand.slice(),state:st};
+    }
+    st.stage='h1';st.remaining=BATCHES[st.batch].slice();
+    pushLog(st,{who:'sys',kind:'sys',text:'第 '+(st.batch+1)+' 批「'+BATCH_NAMES[st.batch]+'」公开：'+names(st.remaining)});
+    return {turn:'human',actions:st.remaining.slice(),state:st};
+  }
+
+  if(st.phase!=='battle')throw Error('本局已结束');
+  if(actor!=='human'&&actor!=='agent')throw Error('无效回合');
+  const hand=handOf(st,actor);
+  if(!hand.includes(move))throw Error('这张牌不在你的手牌里');
+  const card=CARD_BY_ID[move];
+  resolvePlay(st,actor,move);
+  if(st.hp.human<=0||st.hp.agent<=0)return finish(st,'hp');
+  const other=otherOf(actor);
+  if(card.extra&&handOf(st,actor).length>0){
+    pushLog(st,{who:actor,kind:'sys',text:whoText(actor)+'借疾风连击，继续出牌'});
+    return {turn:actor,actions:handOf(st,actor).slice(),state:st};
+  }
+  if(handOf(st,other).length>0){
+    if(beginTurn(st,other))return finish(st,'burn');
+    return {turn:other,actions:handOf(st,other).slice(),state:st};
+  }
+  if(handOf(st,actor).length>0){
+    pushLog(st,{who:'sys',kind:'sys',text:'对手已经没有手牌，'+whoText(actor)+'继续把剩下的牌出完'});
+    return {turn:actor,actions:handOf(st,actor).slice(),state:st};
+  }
+  return finish(st,'empty');
+}
+
+function observe(f){
+  const st=f.state||{};
+  const info=id=>{
+    const c=CARD_BY_ID[id],o={id:c.id,name:c.name,desc:c.desc};
+    if(c.atk!=null)o.atk=c.atk;
+    if(c.atkRandom)o.randomDamage='1-'+c.atkRandom;
+    if(c.bonusNoArmor)o.bonusIfNoArmor=c.bonusNoArmor;
+    if(c.pierce)o.pierce=true;
+    if(c.drain)o.drain=true;
+    if(c.sh)o.shield=c.sh;
+    if(c.heal)o.heal=c.heal;
+    if(c.burn)o.burn=c.burn;
+    if(c.extra)o.extraAction=true;
+    if(c.hpCost)o.loseHp=c.hpCost;
+    if(c.bash)o.bash='伤害等于自己当前护甲';
+    if(c.burnIfBurned)o.burnIfAlreadyBurning=c.burnIfBurned;
+    if(c.detonate)o.detonatePerBurn=c.detonate;
+    if(c.vuln)o.applyVuln=c.vuln;
+    if(c.comboBonus)o.comboBonus=c.comboBonus;
+    if(c.lowHp)o.lowHpBonus=c.lowHp;
+    if(c.execute)o.executeBonus=c.execute;
+    if(c.bonusVsVuln)o.bonusVsVuln=c.bonusVsVuln;
+    return o;
+  };
+  const out={
+    rules:'《星匣对决》回合制卡牌，共 '+CARDS.length+' 张明牌分 '+BATCHES.length+' 批。选牌：每批 4 张明牌，玩家先选 1 张，你选 1 张，玩家再选 1 张，剩下 1 张自动归你；选完各 '+DECK_SIZE+' 张进入对战。对战：双方 30 血、0 护甲，轮流从手牌打 1 张（动作就是卡牌 id）；伤害先扣对方护甲再扣血；护甲上限 20，生命上限 30。词条：灼烧 X —— 目标下次行动开始时受 X 点伤害（无视护甲），然后层数减 1；延烧 —— 若目标已有灼烧，改为点燃更多层；引爆 —— 立即按对手灼烧层数追加伤害并清除灼烧；盾击 —— 伤害等于自己当前护甲；易伤 X —— 目标接下来 X 张伤害牌各额外受 2 点伤害并消耗 1 层；连携 —— 本回合已出过牌时追加效果（额外行动可触发）；背水 —— 自己生命不高于阈值时增伤；斩杀 —— 对手生命不高于阈值时增伤；吸血 —— 回复实际掉血的一半。一方手牌打空后，另一方把剩余手牌依次打完，然后比生命，高者胜（相同平局）；生命先归零立刻分胜负。',
+    phase:st.phase, batch:st.phase==='draft'?st.batch+1:BATCHES.length,
+    yourHp:st.hp?st.hp.agent:null, oppHp:st.hp?st.hp.human:null,
+    yourArmor:st.armor?st.armor.agent:null, oppArmor:st.armor?st.armor.human:null,
+    yourBurn:st.burn?st.burn.agent:null, oppBurn:st.burn?st.burn.human:null,
+    yourVuln:st.vuln?st.vuln.agent:null, oppVuln:st.vuln?st.vuln.human:null,
+    yourTurnPlays:st.turnPlays?st.turnPlays.agent:null, oppTurnPlays:st.turnPlays?st.turnPlays.human:null,
+    yourHand:(st.foeHand||[]).map(info), yourHandCount:(st.foeHand||[]).length,
+    oppHandCount:(st.yourHand||[]).length,
+    yourLastPlayed:st.last&&st.last.agent?info(st.last.agent):null,
+    oppLastPlayed:st.last&&st.last.human?info(st.last.human):null,
+    log:(st.log||[]).slice(-8).map(e=>e.text),
+    over:st.over||null
+  };
+  if(st.phase==='draft'){
+    out.stageHint=st.stage==='a1'?'轮到你从 pool 里选 1 张':st.stage==='h1'?'等玩家选本批第 1 张':'等玩家选本批第 2 张（之后最后一张归你）';
+    out.pool=(st.remaining||[]).map(info);
+  }
+  return out;
+}
+
+function cardValue(c){
+  const atk=c.atk!=null?c.atk:(c.atkRandom?c.atkRandom/2+0.5:(c.bash?3:0));
+  let v=atk+(c.bonusNoArmor||0)*0.3+(c.pierce?0.8:0)+(c.drain?1.4:0)+(c.sh||0)*0.72+(c.heal||0)*0.68+(c.burn||0)*0.85+(c.extra?2.3:0)-(c.hpCost||0)*0.85;
+  v+=(c.comboBonus||0)*0.45+(c.lowHp?c.lowHp.add*0.3:0)+(c.execute?c.execute.add*0.35:0)+(c.vuln||0)*1.3+(c.bonusVsVuln||0)*0.45+(c.detonate?1.5:0);
+  if(c.burnIfBurned)v+=(c.burnIfBurned-c.burn)*0.6;
+  return v;
+}
+function bot(frame){
+  const st=frame.state;
+  if(st.phase==='draft'){
+    let best=frame.actions[0],bs=-1;
+    for(const id of frame.actions){
+      const v=cardValue(CARD_BY_ID[id]);
+      if(v>bs){bs=v;best=id}
+    }
+    return best;
+  }
+  if(st.phase==='battle'){
+    const actor=frame.turn==='agent'?'agent':'human', other=otherOf(actor);
+    const myHp=st.hp[actor],oppHp=st.hp[other],oppArmor=st.armor[other];
+    const oppVuln=st.vuln?st.vuln[other]:0, myPlays=st.turnPlays?st.turnPlays[actor]:0;
+    let best=frame.actions[0],bs=-1e9;
+    for(const id of frame.actions){
+      const c=CARD_BY_ID[id];
+      let raw=c.atk||0;
+      if(c.bash)raw=st.armor[actor];
+      if(c.atkRandom)raw=c.atkRandom/2+0.5;
+      if(c.bonusNoArmor&&oppArmor===0)raw+=c.bonusNoArmor;
+      if(c.comboBonus&&myPlays>0)raw+=c.comboBonus;
+      if(c.lowHp&&myHp<=c.lowHp.at)raw+=c.lowHp.add;
+      if(c.execute&&oppHp<=c.execute.at)raw+=c.execute.add;
+      if(c.bonusVsVuln&&oppVuln>0)raw+=c.bonusVsVuln;
+      if(c.detonate&&st.burn&&st.burn[other]>0)raw+=st.burn[other]*c.detonate;
+      if(raw>0&&oppVuln>0)raw+=2;
+      let loss=0;
+      if(raw>0)loss=c.pierce?raw:Math.max(0,raw-oppArmor);
+      loss=Math.min(loss,Math.max(0,oppHp));
+      let score=loss*(oppHp-loss<=0?20:1.15);
+      if(c.drain)score+=Math.min(Math.floor(loss/2),MAX_HP-myHp)*0.9;
+      if(c.heal)score+=Math.min(c.heal,Math.max(0,MAX_HP-myHp))*(myHp<=12?1.5:0.8);
+      score+=(c.sh||0)*0.7;
+      score+=(c.burn||0)*0.8;
+      if(c.burnIfBurned&&st.burn&&st.burn[other]>0)score+=c.burnIfBurned*0.5;
+      if(c.vuln)score+=c.vuln*1.1;
+      if(c.detonate&&st.burn&&st.burn[other]>0)score+=1.2;
+      if(c.extra)score+=myHp>8?1.8:-0.5;
+      if(c.hpCost)score-=Math.min(c.hpCost,myHp)*(myHp<=c.hpCost+2?30:1);
+      if(score>bs){bs=score;best=id}
+    }
+    return best;
+  }
+  return frame.actions[0];
+}
+
+/* ---------- 界面 ---------- */
+function headerHTML(st,extra){
+  let sub='';
+  if(st.phase==='draft')sub='选牌阶段 · 第 '+(st.batch+1)+' / '+BATCHES.length+' 批「'+BATCH_NAMES[st.batch]+'」';
+  else if(st.phase==='battle')sub='对战阶段 · 你 '+st.hp.human+' 血 · 对手 '+st.hp.agent+' 血';
+  else sub='对局结束 · 你 '+st.hp.human+' 血 · 对手 '+st.hp.agent+' 血';
+  return '<header><div class="t">星匣对决<small>'+CARDS.length+' 张明牌 · 分批轮选 · 卡牌对战</small></div>'+
+    '<div class="s"><span>'+sub+'</span>'+(extra?'<span>'+extra+'</span>':'')+'</div></header>';
+}
+function pcardHTML(id,opt){
+  const o=opt||{}, c=CARD_BY_ID[id];
+  const cls='pcard '+c.cls+(o.state==='mine'?' mine':o.state==='foe'?' foe':o.state==='dim'?' dim':'')+(o.clickable?' can':'');
+  const owner=o.state==='mine'?'<span class="owner me">你已选</span>':o.state==='foe'?'<span class="owner ai">对手已选</span>':'';
+  return '<button type="button" class="'+cls+'" data-card="'+id+'"'+(o.clickable?'':' disabled')+'>'+owner+
+    '<span class="sigil '+c.cls+'">'+c.sigil+'</span>'+
+    '<span class="pname">'+esc(c.name)+'</span>'+
+    '<span class="pdesc">'+esc(c.desc)+'</span></button>';
+}
+function chipsHTML(ids,empty){
+  if(!ids||!ids.length)return '<span class="dim" style="margin:0">'+(empty||'还没有选牌')+'</span>';
+  return ids.map(id=>{
+    const c=CARD_BY_ID[id];
+    return '<span class="chip '+c.cls+'"><i>'+c.sigil+'</i>'+esc(c.name)+'</span>';
+  }).join('');
+}
+function logHTML(st,limit){
+  const rows=(st.log||[]).slice(-(limit||4));
+  if(!rows.length)return '';
+  return '<div class="box"><div class="hl">对局记录</div><div class="log">'+rows.map(e=>
+    '<div class="logline'+(e.who==='human'?' me':e.who==='agent'?' ai':'')+'">'+esc(e.text)+'</div>').join('')+'</div></div>';
+}
+function render(f,busy,live){
+  lastFrame=f;liveMode=live;
+  const st=f.state||{},board=document.getElementById('board');
+  const myTurn=!busy&&f.turn==='human';
+
+  if(st.phase==='over'){
+    const o=st.over||{};
+    const title=o.winner==='human'?'你赢了':o.winner==='agent'?'对手赢了':'平局';
+    const color=o.winner==='human'?'var(--me)':o.winner==='agent'?'var(--ai)':'var(--txt)';
+    board.innerHTML=headerHTML(st)+
+      '<div class="scroll">'+
+        '<div class="box" style="padding:20px 14px">'+
+          '<div class="big" style="color:'+color+'">'+title+'</div>'+
+          '<div class="mid">'+(esc(o.label||'结算'))+' · 剩余生命 你 '+st.hp.human+' : 对手 '+st.hp.agent+'</div>'+
+          '<div class="row"><button type="button" class="primary" data-act="again" style="flex:1">再来一局</button></div>'+
+        '</div>'+
+        '<div class="box"><div class="hl">你的 '+DECK_SIZE+' 张牌</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
+        '<div class="box"><div class="hl">对手的 '+DECK_SIZE+' 张牌</div><div class="chips">'+chipsHTML(st.foeHand)+'</div></div>'+
+        logHTML(st,8)+
+      '</div>';
+    return;
+  }
+
+  if(st.phase==='draft'){
+    const batchIds=BATCHES[st.batch]||[];
+    const cards=batchIds.map(id=>{
+      const state=st.remaining.includes(id)?'avail':st.yourHand.includes(id)?'mine':'foe';
+      return pcardHTML(id,{state,clickable:state==='avail'&&myTurn&&!busy});
+    }).join('');
+    const hint=myTurn?('<div class="myturn">'+(st.stage==='h1'?'轮到你选本批第 1 张':'轮到你选本批第 2 张（最后一张会自动归对手）')+'</div>')
+      :('<div class="thinking">'+(live?'等待对手选牌…':'对手正在思考…')+'</div>');
+    board.innerHTML=headerHTML(st)+
+      '<div class="scroll">'+
+        '<div class="sec"><span>你已选 <b>'+(st.yourHand.length)+' / '+DECK_SIZE+'</b></span><span>对手已选 <b>'+st.foeHand.length+' / '+DECK_SIZE+'</b></span></div>'+
+        '<div class="sec"><span>第 '+(st.batch+1)+' 批 · '+BATCH_NAMES[st.batch]+'</span><span>牌池剩余 '+st.remaining.length+' 张</span></div>'+
+        '<div class="grid4">'+cards+'</div>'+
+        hint+
+        '<div class="box"><div class="hl">你的牌组（'+st.yourHand.length+'/'+DECK_SIZE+'）</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
+        '<div class="box"><div class="hl">对手已选（'+st.foeHand.length+'/'+DECK_SIZE+'）</div><div class="chips">'+chipsHTML(st.foeHand,'对手还没选牌')+'</div></div>'+
+        '<div class="box"><div class="hl">玩法</div><p class="dim">'+CARDS.length+' 张明牌分 '+BATCHES.length+' 批公开，每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后 1 张归对手。选满 '+DECK_SIZE+' 张进入对战：双方 30 点生命，轮流打出一张牌；伤害先扣护甲再扣血；灼烧在目标行动前结算；先打光对方生命获胜，手牌打完后比剩余生命。配合词条：延烧（已有灼烧时更多层）、引爆（按灼烧层数追加伤害并清空）、盾击（按自己护甲造成伤害）、易伤（后续伤害牌各 +2）、连携（本回合已出过牌时增伤，可用疾风斩触发）、背水（低血增伤）、斩杀（对手低血增伤）。</p></div>'+
+        logHTML(st,4)+
+      '</div>';
+    return;
+  }
+
+  /* 对战 */
+  const hpBar=(hp)=>'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,Math.round(hp/MAX_HP*100)))+'%"></i></div>';
+  const tags=(who,s)=>{
+    const vuln=s.vuln?s.vuln[who]:0;
+    const played=s.turnPlays?s.turnPlays[who]:0;
+    return '<div class="tags">'+
+      (s.armor[who]>0?'<span class="tag sh">护甲 '+s.armor[who]+'</span>':'')+
+      (s.burn[who]>0?'<span class="tag burn">灼烧 '+s.burn[who]+'</span>':'')+
+      (vuln>0?'<span class="tag vuln">易伤 '+vuln+'</span>':'')+
+      (played>0?'<span class="tag">本回合已出 '+played+' 张</span>':'')+
+      (!s.armor[who]&&!s.burn[who]&&!vuln?'<span class="tag">无状态</span>':'')+'</div>';
+  };
+  const backs=st.foeHand.slice(0,DECK_SIZE).map(()=>'<span class="back"></span>').join('');
+  const lastE=(st.log||[]).slice(-1)[0];
+  const playChip=(who)=>{
+    const id=st.last&&st.last[who];
+    if(!id)return '—';
+    const c=CARD_BY_ID[id];
+    return '「'+c.name+'」';
+  };
+  const logText=(e)=>e?e.text:(myTurn?'轮到你了，从手牌里选一张打出。':(live?'等待对手出牌…':'对手正在思考…'));
+  board.innerHTML=headerHTML(st)+
+    '<div class="scroll">'+
+      '<div class="fighters">'+
+        '<div class="fighter ai"><div class="who"><b>对手</b><span class="hpnum">'+st.hp.agent+'<span style="font-size:10px;color:var(--dim)"> / '+MAX_HP+'</span></span></div>'+
+          hpBar(st.hp.agent)+tags('agent',st)+
+          '<div class="sec" style="margin-top:4px"><span>手牌 '+st.foeHand.length+' 张</span></div><div class="backrow">'+backs+'</div></div>'+
+        '<div class="fighter me"><div class="who"><b>你</b><span class="hpnum">'+st.hp.human+'<span style="font-size:10px;color:var(--dim)"> / '+MAX_HP+'</span></span></div>'+
+          hpBar(st.hp.human)+tags('human',st)+
+          '<div class="sec" style="margin-top:4px"><span>手牌 '+st.yourHand.length+' 张</span></div></div>'+
+      '</div>'+
+      '<div class="banner"><span>'+(myTurn?'<b>轮到你出牌</b>':'等待对手出牌…')+'</span><span>你上次 '+playChip('human')+' · 对手上次 '+playChip('agent')+'</span></div>'+
+      '<div class="box" style="padding:8px 11px"><div class="logline'+(lastE?(lastE.who==='human'?' me':lastE.who==='agent'?' ai':''):'')+'">'+esc(logText(lastE))+'</div></div>'+
+      '<div class="sec"><span>你的手牌</span><span>点一张牌打出</span></div>'+
+      '<div class="hand">'+st.yourHand.map(id=>pcardHTML(id,{clickable:myTurn&&!busy})).join('')+'</div>'+
+      (live&&f.turn==='agent'?'<div style="text-align:center"><button type="button" class="ghost" data-act="offline">切换离线陪玩</button></div>':'')+
+      logHTML(st,3)+
+    '</div>';
+}
+
+function status(text){
+  const el=document.getElementById('status');
+  if(el)el.textContent=text||'';
+}
+
+document.getElementById('app').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  const act=b.dataset.act;
+  if(act==='offline'){game.offline();return;}
+  if(act==='again'){
+    try{game.reset()}catch(err){status(err.message)}
+    return;
+  }
+  const card=b.dataset.card;
+  if(card){
+    try{game.play(card)}catch(err){status(err.message)}
+  }
+});
+
+game=HappyPlay({initial,apply,bot,render,status,observe,saveKey:'star-duel-v1'});
+</script>
+</body>
+</html>

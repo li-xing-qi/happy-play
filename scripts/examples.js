@@ -12,7 +12,8 @@ for(const file of ['plugin.json','dsh/manifest.json','chatgpt/server.mjs','dsh/i
 }
 const tmp=fs.mkdtempSync(path.join(root,'.happy-test-'))
 try{
-  for(const [name,out] of [['orbit','game'],['word-duel','word-duel'],['collector','collector']]){
+  const examples=[['orbit','game'],['word-duel','word-duel'],['collector','collector'],['poop-brawl','poop-brawl'],['star-duel','star-duel']]
+  for(const [name,out] of examples){
     const dest=out+'.html'
     const args=['scripts/build.js','examples/'+name+'.html',path.join(tmp,dest)]
     if(name==='collector')args.push('examples/collector.pilot.json')
@@ -21,5 +22,5 @@ try{
     if(!check)fs.writeFileSync(path.join(root,dest),content)
     else if(text(dest)!==content)throw Error(dest+' is stale. Run npm run build and commit the output.')
   }
-  console.log('HappyPlay '+version+' • 3 examples '+(check?'verified':'built'))
+  console.log('HappyPlay '+version+' • '+examples.length+' examples '+(check?'verified':'built'))
 }finally{fs.rmSync(tmp,{recursive:true,force:true})}

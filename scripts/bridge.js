@@ -79,7 +79,7 @@ function journal(html,{file,resume}){
 }
 
 function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(performance.now()),options={}) {
-  const room = key(), control = key()
+  const room = process.env.HP_ROOM || key(), control = key()
   const unlock=lockJournal(options.file)
   let log
   try{log=journal(html,options)}
@@ -125,8 +125,13 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       scratch=notes
       return true
     }
-    if (!origin || 'http://'+req.headers.host !== origin ||
-        (req.headers.origin && req.headers.origin !== origin)) return error('Forbidden',403)
+    const pub=process.env.HP_PUBLIC_HOST||''
+    const hostOk=!origin || 'http://'+req.headers.host===origin || (pub&&req.headers.host===pub)
+    const orgOk=!req.headers.origin || req.headers.origin===origin || (pub&&req.headers.origin==='https://'+pub)
+    if (!hostOk || !orgOk) return error('Forbidden',403)
+    if (req.method==='GET' && (req.url==='/'||req.url==='')) {
+      res.writeHead(302,{'Location':'/'+room+'/'});return res.end()
+    }
     const download=req.url==='/'+room+'/game.html'
     if (req.method==='GET' && (req.url==='/'+room+'/' || download)) {
       if(download)res.setHeader('Content-Disposition','attachment; filename="happy-play.html"')
@@ -173,7 +178,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
     }
     if(req.url==='/stats')return send({unit:'ms',recent})
     if (page) {
-      if(body.resume) return send({frame:frame||null})
+      if(body.resume) return send({frame:frame||null,...(body.poll&&pending?{action:pending,receipt}:{})})
       if(body.receipt!==undefined&&(!pending||body.receipt!==receipt))
         return error('Stale action receipt',409)
       if(body.reject===true){
@@ -212,7 +217,8 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
     }
     if(watch && frame?.turn==='agent' && body.revision===frame.revision) {
       const result=()=>send({action:pending,closing,...(receipt?{receipt}:{})})
-      return pending ? result() : wait(result)
+      const hold=Math.max(500,Math.min(Number(body.ms)||20000,20000))
+      return pending ? result() : wait(result,hold)
     }
     if(req.url==='/observe') {
       if(body.wait && !((frame?.turn==='agent' && !pending)||frame?.turn==='over'&&!awaitingRematch())){
@@ -263,7 +269,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       unlock()
       reject(e)
     })
-    server.listen(0,'127.0.0.1',()=>{
+    server.listen(Number(process.env.HP_PORT||process.env.PORT||0),'127.0.0.1',()=>{
       origin='http://127.0.0.1:'+server.address().port
       resolve({origin,control,url:origin+'/'+room+'/',close,isClosing:()=>closing})
     })

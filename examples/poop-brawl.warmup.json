@@ -1,0 +1,1 @@
+{"interval":5,"on":[],"tune":{"aim":0.35,"aimFar":0.0012,"slip":0.2,"slipMul":1.4,"react":550,"cd":1400,"cdRand":400,"spd":0.85,"nerve":260,"brave":0.2,"greed":0.6,"strafeMin":1000,"strafeRand":800,"hesitate":0.4,"dodgeRange":280,"dodgeReact":150,"dodgeErr":0.15,"dodgeJit":0.4,"dodgeIn":0.2},"rules":[{"do":"gather"}]}

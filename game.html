@@ -108,13 +108,25 @@ window.HappyKit=Object.freeze({
 
 // The HTML owns the rules. Only publish immutable JSON snapshots.
 window.HappyPlay = function({initial, render, apply, bot, status, saveKey, observe, rematch}) {
-  let live=location.hostname==='127.0.0.1' && /^\/[0-9a-f]{48}\/$/.test(location.pathname)
+  // 联机判定按 URL 路径形状而不是主机名：公网隧道下面也能进联机模式，file:// 双击仍是离线
+  let live=(location.protocol==='http:'||location.protocol==='https:') && /^\/[0-9a-f]{48}\/$/.test(location.pathname)
   let frame, busy=true, generation=0
+  // 沙箱里可能没有 setTimeout（测试直接跑在 vm 上下文里），退回用 AbortSignal.timeout 计时
+  const sleep=ms=>new Promise(resolve=>{
+    if(typeof setTimeout==='function')return setTimeout(resolve,ms)
+    const tick=AbortSignal.timeout(ms)
+    if(tick&&tick.addEventListener)tick.addEventListener('abort',resolve,{once:true})
+    else resolve()
+  })
   async function post(route, body) {
     const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),signal:AbortSignal.timeout(25000)})
-    if(!res.ok) throw Error('同步失败 '+res.status)
-    return res.json()
+    const data=await res.json().catch(()=>null)
+    if(!res.ok){
+      if(data&&data.closing)throw Error('连接已关闭')
+      throw Error('同步失败 '+res.status)
+    }
+    return data
   }
   function draw(){
     render(structuredClone(frame),busy,live)
@@ -128,7 +140,15 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
   function failed(e){
     busy=true
     draw()
-    status(e.message+' · 请刷新或切换到离线模式')
+    status(e.message+' · 正在重新同步')
+    if(!live)return
+    // 出错先自己跟服务器对一次账，能救回来就不让用户刷新（公网隧道容易断）
+    post('sync',{resume:true}).then(r=>{
+      const s=r&&r.frame
+      if(!s)return status(e.message+' · 请刷新')
+      delete s.agentState
+      run(s,true)
+    }).catch(()=>status(e.message+' · 请刷新'))
   }
   async function run(current,resumed=false,reset=false,receipt) {
     const id=++generation
@@ -157,21 +177,32 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
         }
         return
       }
+      // 短轮询代替 20 秒长轮询：隧道扛不住挂着的连接，每 1.4 秒问一次局面和待执行动作
       while(id===generation){
-        const {action,closing,receipt}=await post('watch',{revision:frame.revision})
+        await sleep(1400)
         if(id!==generation)return
-        if(closing)throw Error('连接已关闭')
-        if(!action||action.revision!==frame.revision)continue
-        let result
-        try{result=next(action.move,action.say)}
-        catch(e){
-          // Only rule failures reject a move. An uncertain sync must not undo it.
-          if(!receipt)throw e
-          await post('sync',{revision:frame.revision,reject:true,receipt})
-          if(id===generation)status('动作无效，等待 Agent 修正…')
-          continue
+        let r=null
+        try{ r=await post('sync',{resume:true,poll:true}) }
+        catch(e){ if(String(e.message).includes('连接已关闭'))throw e; r=null }
+        if(id!==generation)return
+        if(r&&r.action&&r.action.revision===frame.revision){
+          const receipt=r.receipt
+          let result
+          try{result=next(r.action.move,r.action.say)}
+          catch(e){
+            // Only rule failures reject a move. An uncertain sync must not undo it.
+            if(!receipt)throw e
+            await post('sync',{revision:frame.revision,reject:true,receipt})
+            if(id===generation)status('动作无效，等待 Agent 修正…')
+            continue
+          }
+          return run(result,false,false,receipt)
         }
-        return run(result,false,false,receipt)
+        if(r&&r.frame&&r.frame.revision!==frame.revision){
+          const s=r.frame
+          delete s.agentState
+          return run(s,true)
+        }
       }
     }catch(e){if(id===generation)failed(e)}
   }

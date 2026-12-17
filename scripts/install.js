@@ -63,7 +63,9 @@ const portable=root
 const native=path.join(root,'dist/HappyPlay-DSH')
 const extras=['examples/word-duel.html','word-duel.html','references/art-guide.md','references/recipes.md']
 extras.push('scripts/live-build.cjs','sdk/live.js','sdk/pilot.cjs','references/live.md',
-  'examples/collector.html','examples/collector.pilot.json','collector.html')
+  'examples/collector.html','examples/collector.pilot.json','collector.html',
+  'examples/poop-brawl.html','examples/poop-brawl.pilot.json','poop-brawl.html',
+  'examples/star-duel.html','star-duel.html')
 extras.push('scripts/art.cjs','references/gallery.html','references/assets.json','references/assets/README.md')
 for(const file of Object.keys(require('./art.cjs').catalog)){
   if(!/^[\w-]+\.(png|webp)$/.test(file))throw Error('Invalid image name')

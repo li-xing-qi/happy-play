@@ -3,7 +3,7 @@ import {randomUUID} from 'node:crypto'
 import {createRuntime} from '../dsh/index.mjs'
 
 const {tool,dispose}=createRuntime()
-const info={name:'happy-play',version:'0.7.0'}
+const info={name:'happy-play',version:'0.8.0'}
 const legacy=['2025-11-25','2025-06-18','2025-03-26','2024-11-05']
 const modern='2026-07-28'
 const capabilities={tools:{listChanged:false}}

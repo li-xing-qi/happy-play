@@ -26,6 +26,8 @@ assert (bundle/manifest['exports']['.']).exists()
 assert (bundle/manifest['dsh']['bundle']['patch']).exists()
 skill=[*art,'references/gallery.html','references/assets/README.md','SKILL.md','agents/openai.yaml','scripts/build.js','scripts/play.js','scripts/bridge.js',
        'examples/collector.html','examples/collector.pilot.json','collector.html',
+       'examples/poop-brawl.html','examples/poop-brawl.pilot.json','poop-brawl.html',
+       'examples/star-duel.html','star-duel.html',
        'examples/word-duel.html','word-duel.html','references/art-guide.md','references/recipes.md',
        'sdk/game.js','references/protocol.md','examples/orbit.html','game.html']
 commonjs = b'{"private":true,"type":"commonjs"}\n'

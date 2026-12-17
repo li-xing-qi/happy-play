@@ -1,6 +1,6 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "happy-play",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "让 AI 学会构建本地联机 HTML 小游戏的 Skill 插件：按你的规则现场写单文件网页游戏，在电脑上自动拉起本地网页，AI 自己当对手或队友陪你实时/回合制联机。需要本机 Node.js 20.3 或更新版本。"
 }

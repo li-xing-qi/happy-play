@@ -5,6 +5,11 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 root = Path(__file__).resolve().parents[1]
+examples = [
+    ('collector', 'examples/collector.html', 'collector.html'),
+    ('poop-brawl', 'examples/poop-brawl.html', 'poop-brawl.html'),
+    ('star-duel', 'examples/star-duel.html', 'star-duel.html'),
+]
 for name, subdir in [('skill', 'happy-play'), ('workbuddy', '')]:
     with TemporaryDirectory() as tmp:
         project = Path(tmp)
@@ -15,9 +20,10 @@ for name, subdir in [('skill', 'happy-play'), ('workbuddy', '')]:
         skill = unpack / subdir
         run(['node', 'scripts/play.js', '--version'], cwd=skill, check=True)
         output = project / 'preview.html'
-        run(['node', 'scripts/build.js', 'examples/collector.html', output], cwd=skill, check=True)
-        if output.read_text(encoding='utf8') != (skill / 'collector.html').read_text(encoding='utf8'):
-            raise ValueError(f'{name} did not reproduce the collector example')
+        for example, source, built in examples:
+            run(['node', 'scripts/build.js', source, output], cwd=skill, check=True)
+            if output.read_text(encoding='utf8') != (skill / built).read_text(encoding='utf8'):
+                raise ValueError(f'{name} did not reproduce {example}')
         if name == 'skill':
             run(['node', 'scripts/install.js', 'skill', unpack, '--update'], cwd=root, check=True)
         print(f'{name} ZIP verified')

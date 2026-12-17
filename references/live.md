@@ -52,6 +52,7 @@ draw()
 - interval 为判断间隔（整数秒，1 至 300，0 仅事件）。从上次处理完成后计时。面板提供 3、10、30 秒等选项。动作频率由 tickMs 单独控制。
 - on 只列出 events 中要触发判断的名字。聊天、手动检查和本地编辑会独立触发。忙时合并同名事件，最多排队 12 项。玩家 5 分钟没有输入就暂停新增自动判断，角色继续执行。玩家操作应调用 live.activity()，自动移动不要调用。
 - rules 从上往下选首条匹配的动作。when 的多个条件同时成立才匹配，读取 sense 顶层字段，支持字符串、布尔值、数字全等及 lt、lte、gt、gte 数值比较。最后一条无条件。最多 30 条规则，策略 JSON 最多 5000 个 UTF-16 代码单元。新增动作须在 HTML 定义 commands，再构建。策略和聊天都不能运行任意代码。
+- 策略 JSON 还可以带一个可选的 `tune` 对象（最多 30 个键，值为数字/布尔/短字符串），用来把游戏自己的手感参数交给 AI 实时调；SDK 只做格式校验，含义由游戏通过 `onScript(script)` 或 `live.script().tune` 读取。
 - 若没有单独提供策略，可在 HappyLive 配置中传 script 对象。面板支持编辑、读取和导出当前策略。在线更新只影响当前房间，保留到下次新游戏需导出后重新构建。
 - 需要外部策略的页面可在 SDK 标记前增加 `<!-- HAPPYPLAY:pilot -->`。构建脚本会优先使用第三个参数，否则自动查找同目录的同名 .pilot.json，缺失则停止构建。使用桌面工具时须随 start 传 pilot。内联 script 的页面无需此标记。
 
@@ -84,3 +85,22 @@ node scripts/play.js turn --budget 240000
 live.log(text) 记录摘要，live.emit(name,detail) 发事件，live.review() 请求检查，live.script() 读取副本，live.replace(object) 应用策略，onScript(script,version) 接收更新。await live.ready 后再开始玩家循环。live.inspect() 读取本地摘要，live.connected() 表示已接入房间，不代表模型在线。live.stop() 停止角色并请求关闭房间。
 
 save 和 restore 可选，在同步时存取可序列化的世界状态。仅 sense 和摘要发送给模型。存档可含聊天和世界数据，不要填入密钥。刷新只恢复最近一次同步，未同步动作可能丢失。保持快照精简，完整同步请求上限为 65536 个 UTF-16 代码单元。
+
+## 公网隧道临时访问
+
+房间服务始终只监听 `127.0.0.1`。想临时让同一局在手机或另一台设备打开时，可以用 HTTPS 隧道（如 cloudflared / ngrok）指向本机端口，再用环境变量约束访问：
+
+| 变量 | 作用 |
+| --- | --- |
+| `HP_ROOM` | 固定 48 位十六进制房间号（默认每局随机生成）；固定后 `--resume` 仍会读取原工作目录的存档 |
+| `HP_PUBLIC_HOST` | 公网主机名，只写主机名，不带协议和端口。设置后只接受 Host 完全等于它的请求，页面 POST 的 Origin 必须是 `https://<主机名>` |
+| `HP_PORT` | 本机监听端口（默认 0 随机）。推荐用这个专用变量；未设置时兼容通用 `PORT`，但宿主环境自带 `PORT` 时可能和别的服务冲突 |
+
+```sh
+HP_PUBLIC_HOST=play.example.com HP_ROOM=<48 位房间号> HP_PORT=8787 node scripts/play.js start star-duel.html
+cloudflared tunnel --url http://127.0.0.1:8787
+```
+
+- 公网入口的 `GET /` 会 302 跳到 `/<房间号>/`；控制接口（observe、action、stats 等）仍只接受带 Bearer 密钥的本机请求，不会从公网暴露。
+- 隧道必须能转发成 `https://<HP_PUBLIC_HOST>`（Host 要与 `HP_PUBLIC_HOST` 完全一致），否则页面请求会被 403 拒绝。
+- 房间链接本身就是唯一门禁：不要公开分享，玩完或不需要时执行 `stop` 关闭房间。
