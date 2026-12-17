@@ -56,7 +56,7 @@ async function check(){
     const page=await fetch(temp.url,{redirect:'error'})
     const data=await request(temp,'/observe',{})
     if(await page.text()!=='HappyPlay'||data.frame!==null)throw Error('本机通信自检失败')
-    return 'HappyPlay 0.7.0 已加载，SDK、回环监听和控制通道正常。未打开浏览器。'
+    return 'HappyPlay 0.8.0 已加载，SDK、回环监听和控制通道正常。未打开浏览器。'
   } finally { temp.close() }
 }
 export function createRuntime(dataRoot=process.env.PLUGIN_DATA||join(homedir(),'.happy-play')){

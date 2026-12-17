@@ -4,7 +4,7 @@ const {spawn}=require('node:child_process')
 const [cmd,...args]=process.argv.slice(2)
 const dir=path.resolve('.happy-play'), file=path.join(dir,'session.json')
 async function main(){
-  if(cmd==='--version')return console.log('HappyPlay 0.7.0')
+  if(cmd==='--version')return console.log('HappyPlay 0.8.0')
   if(cmd==='start'){
     const input=args.find(a=>!a.startsWith('--')) || path.resolve(__dirname,'../game.html')
     const html=fs.readFileSync(input,'utf8')

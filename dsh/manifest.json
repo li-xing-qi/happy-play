@@ -1,6 +1,6 @@
 {
   "name": "@local/happy-play",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "HappyPlay 本机实时与回合制游戏、角色脚本和 Agent 聊天",
   "type": "module",
   "private": true,

@@ -2,6 +2,8 @@
 
 目标是做一套可以反复搭配的原图。先用免费绘图或文生图软件生成独立素材，再交给 AI 用代码排版、计分和处理点击。整套画面选一个主题，避免每张图换画风。
 
+仓库里已有现成的共享素材：`references/assets/` 的 53 张图片（35 张通用素材 + 18 张剪纸木偶角色素材 `rig-*.png`，清单见 `references/assets.json`，通过 `{{asset:文件名}}` 标记内嵌），可直接复用或作为出图参考。
+
 ## 第一次先做这 6 张
 
 每个文件只放一件素材。表中名称可直接用于配套打包脚本。背景尺寸不够时保持宽高比。
@@ -95,4 +97,4 @@ body { background: #101830 url("{{asset:bg-night.webp}}") center / cover fixed }
 <img id="host" src="{{asset:host-idle.png}}" alt="主持人" width="96" height="96">
 ```
 
-在项目根目录运行 `node scripts/build.js source.html output.html`。已有的 [35 张共享素材](assets/README.md) 不需要再复制，源文件旁的 assets 同名图片优先。桌面插件可以直接解析内置素材标记，其他自定义图片需预先内嵌。不要把本机路径交给页面。
+在项目根目录运行 `node scripts/build.js source.html output.html`。已有的 [53 张共享素材](assets/README.md) 不需要再复制，源文件旁的 assets 同名图片优先。桌面插件可以直接解析内置素材标记，其他自定义图片需预先内嵌。不要把本机路径交给页面。

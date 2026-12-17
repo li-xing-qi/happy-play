@@ -1,6 +1,6 @@
 # HappyPlay 素材图鉴
 
-35 张图片共约 2.01 MiB。点击缩略图查看原图，下载仓库后可打开 [本地图鉴](../gallery.html) 筛选类别、切换背景和复制标记。
+53 张图片共约 4.52 MiB（含 18 张剪纸木偶角色素材）。点击缩略图查看原图，下载仓库后可打开 [本地图鉴](../gallery.html) 筛选类别、切换背景和复制标记。
 
 示例用法为 `<img src="{{asset:host-idle.png}}" alt="主持人">`。通过 HappyPlay 构建或启动时只嵌入引用的图片。PNG 保留透明背景，WebP 适合整幅背景和纹理。地图纹理使用前请按实际场景检查拼接边缘。
 
@@ -83,3 +83,17 @@
 | :---: | :---: | :---: |
 | <a href="tile-grass.webp"><img src="tile-grass.webp" height="116" alt="草地"></a> | <a href="tile-sand.webp"><img src="tile-sand.webp" height="116" alt="沙地"></a> | <a href="tile-sea.webp"><img src="tile-sea.webp" height="116" alt="海水"></a> |
 | `tile-grass.webp` | `tile-sand.webp` | `tile-sea.webp` |
+
+
+## 剪纸木偶
+
+每个木偶由躯干和左右腿三张 768×768 透明 PNG 组成，配合绕髋关节摆动可以拼出剪纸动画；示例见 `poop-brawl.html`。
+
+| 木偶 | 躯干 | 左腿 | 右腿 |
+| :---: | :---: | :---: | :---: |
+| 少年（阿橙） | <a href="rig-boy-torso.png"><img src="rig-boy-torso.png" height="92" alt="少年木偶·躯干"></a><br>`rig-boy-torso.png` | <a href="rig-boy-legL.png"><img src="rig-boy-legL.png" height="92" alt="少年木偶·左腿"></a><br>`rig-boy-legL.png` | <a href="rig-boy-legR.png"><img src="rig-boy-legR.png" height="92" alt="少年木偶·右腿"></a><br>`rig-boy-legR.png` |
+| 少女（阿蓝） | <a href="rig-girl-torso.png"><img src="rig-girl-torso.png" height="92" alt="少女木偶·躯干"></a><br>`rig-girl-torso.png` | <a href="rig-girl-legL.png"><img src="rig-girl-legL.png" height="92" alt="少女木偶·左腿"></a><br>`rig-girl-legL.png` | <a href="rig-girl-legR.png"><img src="rig-girl-legR.png" height="92" alt="少女木偶·右腿"></a><br>`rig-girl-legR.png` |
+| 黄木偶 | <a href="rig-huang-torso.png"><img src="rig-huang-torso.png" height="92" alt="黄木偶·躯干"></a><br>`rig-huang-torso.png` | <a href="rig-huang-legL.png"><img src="rig-huang-legL.png" height="92" alt="黄木偶·左腿"></a><br>`rig-huang-legL.png` | <a href="rig-huang-legR.png"><img src="rig-huang-legR.png" height="92" alt="黄木偶·右腿"></a><br>`rig-huang-legR.png` |
+| 绿木偶 | <a href="rig-lv-torso.png"><img src="rig-lv-torso.png" height="92" alt="绿木偶·躯干"></a><br>`rig-lv-torso.png` | <a href="rig-lv-legL.png"><img src="rig-lv-legL.png" height="92" alt="绿木偶·左腿"></a><br>`rig-lv-legL.png` | <a href="rig-lv-legR.png"><img src="rig-lv-legR.png" height="92" alt="绿木偶·右腿"></a><br>`rig-lv-legR.png` |
+| 墨木偶 | <a href="rig-mo-torso.png"><img src="rig-mo-torso.png" height="92" alt="墨木偶·躯干"></a><br>`rig-mo-torso.png` | <a href="rig-mo-legL.png"><img src="rig-mo-legL.png" height="92" alt="墨木偶·左腿"></a><br>`rig-mo-legL.png` | <a href="rig-mo-legR.png"><img src="rig-mo-legR.png" height="92" alt="墨木偶·右腿"></a><br>`rig-mo-legR.png` |
+| 陶木偶 | <a href="rig-tao-torso.png"><img src="rig-tao-torso.png" height="92" alt="陶木偶·躯干"></a><br>`rig-tao-torso.png` | <a href="rig-tao-legL.png"><img src="rig-tao-legL.png" height="92" alt="陶木偶·左腿"></a><br>`rig-tao-legL.png` | <a href="rig-tao-legR.png"><img src="rig-tao-legR.png" height="92" alt="陶木偶·右腿"></a><br>`rig-tao-legR.png` |

@@ -269,7 +269,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       unlock()
       reject(e)
     })
-    server.listen(Number(process.env.PORT||0),'127.0.0.1',()=>{
+    server.listen(Number(process.env.HP_PORT||process.env.PORT||0),'127.0.0.1',()=>{
       origin='http://127.0.0.1:'+server.address().port
       resolve({origin,control,url:origin+'/'+room+'/',close,isClosing:()=>closing})
     })
