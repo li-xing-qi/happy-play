@@ -42,7 +42,7 @@ HappyPlay 是一套给 AI Agent 用的 **Skill 插件**（支持 Skill 的宿主
 | 暗词对猜 | [word-duel.html](word-duel.html) | [examples/word-duel.html](examples/word-duel.html) | 回合制，轮流提问、藏词、记分、重赛 |
 | 潮汐邮局 | [collector.html](collector.html) | [examples/collector.html](examples/collector.html) | 实时队友，一起捡包裹、送信、在队友频道聊天改策略 |
 | 答辩大战 | [poop-brawl.html](poop-brawl.html) | [examples/poop-brawl.html](examples/poop-brawl.html) + [策略](examples/poop-brawl.pilot.json) | 实时队友，剪纸木偶对射，18 张角色素材与可调手感参数 |
-| 星匣对决 | [star-duel.html](star-duel.html) | [examples/star-duel.html](examples/star-duel.html) | 回合制卡牌，20 张公共明牌分 5 批轮选 10 张，再出牌对战 |
+| 星匣对决 | [star-duel.html](star-duel.html) | [examples/star-duel.html](examples/star-duel.html) | 回合制卡牌，28 张公共明牌分 7 批轮选 14 张，再出牌对战；含灼烧/引爆、易伤、连携、背水等配合词条 |
 
 ![星环四连，玩家与本地 Agent 对弈](screenshots/orbit-agent.png)
 
@@ -63,7 +63,7 @@ HappyPlay 是一套给 AI Agent 用的 **Skill 插件**（支持 Skill 的宿主
 
 - **实时队友**：对 AI 说「用 HappyPlay 做一个海岛捡包裹游戏，你控制队友，写好自动拾取和送货脚本，每 10 秒看一次日志，背包满了或我说话时调整。」——见[实时接入文档](references/live.md)和[独立策略示例](examples/collector.pilot.json)。
 - **实时手感调参**：实时游戏策略可以带可选的 `tune` 参数（最多 30 个数字、布尔或短字符串键），AI 在对局里直接调整速度、弹道等参数；示例见 [答辩大战策略](examples/poop-brawl.pilot.json)，页面通过 `onScript` 或 `live.script().tune` 读取。
-- **选牌对战 / 卡牌**：说「用 HappyPlay 做一款 20 张公共卡牌分批选牌再对战的游戏」，或直接打开[星匣对决](star-duel.html)：5 批各公开 4 张，双方轮流挑满 10 张后出牌对战，含护甲、灼烧、吸血、连击等效果。
+- **选牌对战 / 卡牌**：说「用 HappyPlay 做一款公共卡牌分批选牌再对战的游戏」，或直接打开[星匣对决](star-duel.html)：28 张公共明牌分 7 批各公开 4 张，双方轮流挑满 14 张后出牌对战；28 张牌含护甲、灼烧、延烧、引爆、盾击、易伤、连携、背水、斩杀、吸血、额外行动等效果，可围绕「叠甲接盾击」「点火接引爆」「疾风斩接连携」「易伤接星轨弩」等配合组牌。
 - **连续猜词 / 多轮游戏**：说「做一个连续猜词游戏，答完一题显示下一轮和结束按钮」；每轮结算不会退出房间，AI 持续陪你玩。
 - **用内置素材**：仓库带 53 张图片素材（35 张通用素材：海边夜景、卡背、主持人表情、猜词图标、棋子、地图纹理等，另有答辩大战用的 18 张剪纸木偶角色素材 `rig-*.png`）。可以对 AI 说「使用 HappyPlay 内置素材，横屏用 bg-night.webp，思考时切到 host-think.png」。详见[素材清单](references/assets.json)与[出图手册](references/art-guide.md)。
 - **临时手机联机**：用 HTTPS 隧道指向本机端口，配合 `HP_ROOM`（固定房间号）、`HP_PUBLIC_HOST`（公网主机名）、`HP_PORT`（本机端口）让手机临时进入同一局；控制接口仍只接受本机请求，房间链接不要公开分享。详见[实时接入文档](references/live.md)。

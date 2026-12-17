@@ -66,6 +66,7 @@ header .s b{color:var(--me);font-weight:600}
 .tag{font-size:10.5px;padding:1px 7px;border-radius:999px;background:#101731;color:var(--dim)}
 .tag.sh{color:#9fd0ff}
 .tag.burn{color:#ffb37a}
+.tag.vuln{color:#f3a6d8}
 .backrow{display:flex;gap:3px;flex-wrap:wrap;margin-top:6px;min-height:20px}
 .back{width:14px;height:19px;border-radius:4px;background:linear-gradient(135deg,#3b2c66,#21264a);border:1px solid #4a3d80;display:inline-block}
 .banner{background:rgba(19,26,48,.85);border:1px solid var(--line);border-radius:11px;padding:8px 11px;font-size:12.5px;color:var(--dim);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
@@ -275,7 +276,8 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
 
 </script>
 <script>
-/* 《星匣对决》：20 张公共明牌，分 5 批公开，双方交替挑选，各得 10 张后进入卡牌对战。
+/* 《星匣对决》：28 张公共明牌，分 7 批公开，双方交替挑选，各得 14 张后进入卡牌对战。
+   配合词条：灼烧 / 延烧 / 引爆 / 护甲与盾击 / 易伤 / 连携 / 背水 / 斩杀。
    规则全部在 apply 里，页面只负责显示；不引用任何外部资源。 */
 const MAX_HP=30, ARMOR_CAP=20;
 const CARDS=[
@@ -298,7 +300,15 @@ const CARDS=[
   {id:'c17',name:'龙息',sigil:'龙',cls:'atk',atk:6,burn:2,desc:'造成 6 点伤害，并点燃 2 层灼烧。'},
   {id:'c18',name:'不朽壁垒',sigil:'垒',cls:'def',sh:9,desc:'获得 9 点护甲。'},
   {id:'c19',name:'雷霆战斧',sigil:'斧',cls:'atk',atk:5,bonusNoArmor:3,desc:'造成 5 点伤害；若对手没有护甲，额外造成 3 点伤害。'},
-  {id:'c20',name:'星冠',sigil:'冠',cls:'heal',heal:6,sh:4,burn:1,desc:'回复 6 点生命，获得 4 点护甲，并点燃 1 层灼烧。'}
+  {id:'c20',name:'星冠',sigil:'冠',cls:'heal',heal:6,sh:4,burn:1,desc:'回复 6 点生命，获得 4 点护甲，并点燃 1 层灼烧。'},
+  {id:'c21',name:'盾击',sigil:'击',cls:'trick',bash:true,desc:'造成等同你当前护甲值的伤害。'},
+  {id:'c22',name:'火引',sigil:'引',cls:'trick',burn:1,burnIfBurned:3,desc:'点燃 1 层灼烧；若对手已有灼烧，改为点燃 3 层。'},
+  {id:'c23',name:'引爆符',sigil:'爆',cls:'atk',atk:2,pierce:true,detonate:2,desc:'造成 2 点伤害（无视护甲），并引爆对手全部灼烧：每层造成 2 点伤害，然后清除灼烧。'},
+  {id:'c24',name:'破势符',sigil:'势',cls:'trick',atk:1,vuln:2,desc:'造成 1 点伤害，并施加 2 层易伤。'},
+  {id:'c25',name:'连环匕',sigil:'连',cls:'atk',atk:2,comboBonus:3,desc:'造成 2 点伤害；连携：本回合已出过牌时，额外造成 3 点伤害。'},
+  {id:'c26',name:'背水一战',sigil:'水',cls:'atk',atk:4,lowHp:{at:12,add:4},desc:'造成 4 点伤害；背水：生命不高于 12 时额外造成 4 点伤害。'},
+  {id:'c27',name:'终结宣告',sigil:'终',cls:'trick',atk:4,execute:{at:10,add:4},desc:'造成 4 点伤害；斩杀：对手生命不高于 10 时额外造成 4 点伤害。'},
+  {id:'c28',name:'星轨弩',sigil:'弩',cls:'atk',atk:2,bonusVsVuln:4,desc:'造成 2 点伤害；若对手有易伤，额外造成 4 点伤害。'}
 ];
 const CARD_BY_ID={};
 CARDS.forEach(c=>{CARD_BY_ID[c.id]=c});
@@ -307,9 +317,12 @@ const BATCHES=[
   ['c05','c06','c07','c08'],
   ['c09','c10','c11','c12'],
   ['c13','c14','c15','c16'],
-  ['c17','c18','c19','c20']
+  ['c17','c18','c19','c20'],
+  ['c21','c22','c23','c24'],
+  ['c25','c26','c27','c28']
 ];
-const BATCH_NAMES=['营地初选','炉火与铁','暗影来客','奇技百出','星匣传说'];
+const BATCH_NAMES=['营地初选','炉火与铁','暗影来客','奇技百出','星匣传说','配合初试','配合进阶'];
+const DECK_SIZE=BATCHES.length*2;
 const esc=s=>HappyKit.escape(s);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const otherOf=who=>who==='human'?'agent':'human';
@@ -327,14 +340,16 @@ function initial(){
   const st={
     phase:'draft',batch:0,stage:'h1',remaining:BATCHES[0].slice(),
     yourHand:[],foeHand:[],hp:{human:MAX_HP,agent:MAX_HP},armor:{human:0,agent:0},
-    burn:{human:0,agent:0},last:{human:null,agent:null},log:[],over:null
+    burn:{human:0,agent:0},vuln:{human:0,agent:0},turnPlays:{human:0,agent:0},
+    last:{human:null,agent:null},log:[],over:null
   };
-  pushLog(st,{who:'sys',kind:'sys',text:'20 张明牌分成 5 批公开。第 1 批「'+BATCH_NAMES[0]+'」：'+names(st.remaining)});
-  pushLog(st,{who:'sys',kind:'sys',text:'每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后一张归对手。选满 10 张进入对战。'});
+  pushLog(st,{who:'sys',kind:'sys',text:CARDS.length+' 张明牌分成 '+BATCHES.length+' 批公开。第 1 批「'+BATCH_NAMES[0]+'」：'+names(st.remaining)});
+  pushLog(st,{who:'sys',kind:'sys',text:'每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后一张归对手。选满 '+DECK_SIZE+' 张进入对战。'});
   return {turn:'human',actions:st.remaining.slice(),state:st};
 }
 
 function beginTurn(st,who){
+  st.turnPlays[who]=0;
   if(st.burn[who]>0){
     const dmg=st.burn[who];
     st.burn[who]-=1;
@@ -366,11 +381,16 @@ function resolvePlay(st,actor,cardId){
   hand.splice(hand.indexOf(cardId),1);
   st.last[actor]=cardId;
   const parts=[];
+  const comboActive=st.turnPlays[actor]>0;
   if(card.hpCost){
     st.hp[actor]=Math.max(0,st.hp[actor]-card.hpCost);
     parts.push('燃血失去 '+card.hpCost+' 点生命');
   }
   let raw=card.atk||0;
+  if(card.bash){
+    raw=st.armor[actor];
+    parts.push('盾击造成等同护甲的 '+raw+' 点伤害');
+  }
   if(card.atkRandom){
     raw=1+Math.floor(Math.random()*card.atkRandom);
     parts.push('骰子定格在 '+raw+' 点');
@@ -379,10 +399,35 @@ function resolvePlay(st,actor,cardId){
     raw+=card.bonusNoArmor;
     parts.push('对手无护甲，额外 +'+card.bonusNoArmor+' 伤害');
   }
+  if(card.comboBonus&&comboActive){
+    raw+=card.comboBonus;
+    parts.push('连携额外 +'+card.comboBonus+' 伤害');
+  }
+  if(card.lowHp&&st.hp[actor]<=card.lowHp.at){
+    raw+=card.lowHp.add;
+    parts.push('背水额外 +'+card.lowHp.add+' 伤害');
+  }
+  if(card.execute&&st.hp[other]<=card.execute.at){
+    raw+=card.execute.add;
+    parts.push('斩杀额外 +'+card.execute.add+' 伤害');
+  }
+  if(card.bonusVsVuln&&st.vuln[other]>0){
+    raw+=card.bonusVsVuln;
+    parts.push('目标有易伤，额外 +'+card.bonusVsVuln+' 伤害');
+  }
+  if(card.detonate&&st.burn[other]>0){
+    const stacks=st.burn[other], extra=stacks*card.detonate;
+    raw+=extra; st.burn[other]=0;
+    parts.push('引爆 '+stacks+' 层灼烧，额外 '+extra+' 点伤害并清除灼烧');
+  }
+  if(raw>0&&st.vuln[other]>0){
+    raw+=2; st.vuln[other]-=1;
+    parts.push('消耗 1 层易伤，额外 +2 伤害');
+  }
   if(raw>0){
     let hpLoss=0, absorbed=0;
     if(card.pierce){
-      hpLoss=raw;
+      hpLoss=Math.min(raw,Math.max(0,st.hp[other]));
       st.hp[other]=Math.max(0,st.hp[other]-raw);
       parts.push('无视护甲造成 '+raw+' 点伤害');
     }else{
@@ -399,6 +444,10 @@ function resolvePlay(st,actor,cardId){
       if(real>0)parts.push('吸血回复 '+real+' 点生命');
     }
   }
+  if(card.vuln){
+    st.vuln[other]+=card.vuln;
+    parts.push('施加 '+card.vuln+' 层易伤');
+  }
   if(card.sh){
     const before=st.armor[actor];
     st.armor[actor]=Math.min(ARMOR_CAP,st.armor[actor]+card.sh);
@@ -412,9 +461,12 @@ function resolvePlay(st,actor,cardId){
     if(real>0)parts.push('回复 '+real+' 点生命');
   }
   if(card.burn){
-    st.burn[other]+=card.burn;
-    parts.push('点燃 '+card.burn+' 层灼烧');
+    const burnVal=card.burnIfBurned&&st.burn[other]>0?card.burnIfBurned:card.burn;
+    st.burn[other]+=burnVal;
+    if(card.burnIfBurned)parts.push(st.burn[other]-burnVal>0?'对手已有灼烧，改为点燃 '+burnVal+' 层':'点燃 '+burnVal+' 层灼烧');
+    else parts.push('点燃 '+burnVal+' 层灼烧');
   }
+  st.turnPlays[actor]++;
   pushLog(st,{who:actor,kind:'play',card:cardId,text:whoText(actor)+'打出「'+card.name+'」：'+(parts.length?parts.join('，'):'没有产生效果')});
 }
 
@@ -447,7 +499,7 @@ function apply(frame,move,say){
     st.batch++;
     if(st.batch>=BATCHES.length){
       st.phase='battle';st.stage='battle';st.remaining=[];st.last={human:null,agent:null};
-      pushLog(st,{who:'sys',kind:'sys',text:'双方各 10 张手牌就绪，对战开始！每回合打出一张牌，你先出。'});
+      pushLog(st,{who:'sys',kind:'sys',text:'双方各 '+DECK_SIZE+' 张手牌就绪，对战开始！每回合打出一张牌，你先出。'});
       return {turn:'human',actions:st.yourHand.slice(),state:st};
     }
     st.stage='h1';st.remaining=BATCHES[st.batch].slice();
@@ -492,14 +544,24 @@ function observe(f){
     if(c.burn)o.burn=c.burn;
     if(c.extra)o.extraAction=true;
     if(c.hpCost)o.loseHp=c.hpCost;
+    if(c.bash)o.bash='伤害等于自己当前护甲';
+    if(c.burnIfBurned)o.burnIfAlreadyBurning=c.burnIfBurned;
+    if(c.detonate)o.detonatePerBurn=c.detonate;
+    if(c.vuln)o.applyVuln=c.vuln;
+    if(c.comboBonus)o.comboBonus=c.comboBonus;
+    if(c.lowHp)o.lowHpBonus=c.lowHp;
+    if(c.execute)o.executeBonus=c.execute;
+    if(c.bonusVsVuln)o.bonusVsVuln=c.bonusVsVuln;
     return o;
   };
   const out={
-    rules:'《星匣对决》回合制卡牌。选牌：共 5 批、每批 4 张明牌；玩家先选 1 张，你选 1 张，玩家再选 1 张，剩下 1 张自动归你；选完各 10 张进入对战。对战：双方 30 血、0 护甲，轮流从手牌打 1 张（动作就是卡牌 id）；伤害先扣对方护甲再扣血；护甲累积上限 20，生命上限 30。灼烧 X：目标下次行动开始时受 X 点伤害（无视护甲），然后层数减 1。额外行动：本回合可以再出一张牌。一方手牌打空后，另一方把剩余手牌依次打完，然后比生命，高者胜（相同平局）；生命先归零立刻分胜负。',
-    phase:st.phase, batch:st.phase==='draft'?st.batch+1:5,
+    rules:'《星匣对决》回合制卡牌，共 '+CARDS.length+' 张明牌分 '+BATCHES.length+' 批。选牌：每批 4 张明牌，玩家先选 1 张，你选 1 张，玩家再选 1 张，剩下 1 张自动归你；选完各 '+DECK_SIZE+' 张进入对战。对战：双方 30 血、0 护甲，轮流从手牌打 1 张（动作就是卡牌 id）；伤害先扣对方护甲再扣血；护甲上限 20，生命上限 30。词条：灼烧 X —— 目标下次行动开始时受 X 点伤害（无视护甲），然后层数减 1；延烧 —— 若目标已有灼烧，改为点燃更多层；引爆 —— 立即按对手灼烧层数追加伤害并清除灼烧；盾击 —— 伤害等于自己当前护甲；易伤 X —— 目标接下来 X 张伤害牌各额外受 2 点伤害并消耗 1 层；连携 —— 本回合已出过牌时追加效果（额外行动可触发）；背水 —— 自己生命不高于阈值时增伤；斩杀 —— 对手生命不高于阈值时增伤；吸血 —— 回复实际掉血的一半。一方手牌打空后，另一方把剩余手牌依次打完，然后比生命，高者胜（相同平局）；生命先归零立刻分胜负。',
+    phase:st.phase, batch:st.phase==='draft'?st.batch+1:BATCHES.length,
     yourHp:st.hp?st.hp.agent:null, oppHp:st.hp?st.hp.human:null,
     yourArmor:st.armor?st.armor.agent:null, oppArmor:st.armor?st.armor.human:null,
     yourBurn:st.burn?st.burn.agent:null, oppBurn:st.burn?st.burn.human:null,
+    yourVuln:st.vuln?st.vuln.agent:null, oppVuln:st.vuln?st.vuln.human:null,
+    yourTurnPlays:st.turnPlays?st.turnPlays.agent:null, oppTurnPlays:st.turnPlays?st.turnPlays.human:null,
     yourHand:(st.foeHand||[]).map(info), yourHandCount:(st.foeHand||[]).length,
     oppHandCount:(st.yourHand||[]).length,
     yourLastPlayed:st.last&&st.last.agent?info(st.last.agent):null,
@@ -515,8 +577,11 @@ function observe(f){
 }
 
 function cardValue(c){
-  const atk=c.atk!=null?c.atk:(c.atkRandom?c.atkRandom/2+0.5:0);
-  return atk+(c.bonusNoArmor||0)*0.3+(c.pierce?0.8:0)+(c.drain?1.4:0)+(c.sh||0)*0.72+(c.heal||0)*0.68+(c.burn||0)*0.85+(c.extra?2.3:0)-(c.hpCost||0)*0.85;
+  const atk=c.atk!=null?c.atk:(c.atkRandom?c.atkRandom/2+0.5:(c.bash?3:0));
+  let v=atk+(c.bonusNoArmor||0)*0.3+(c.pierce?0.8:0)+(c.drain?1.4:0)+(c.sh||0)*0.72+(c.heal||0)*0.68+(c.burn||0)*0.85+(c.extra?2.3:0)-(c.hpCost||0)*0.85;
+  v+=(c.comboBonus||0)*0.45+(c.lowHp?c.lowHp.add*0.3:0)+(c.execute?c.execute.add*0.35:0)+(c.vuln||0)*1.3+(c.bonusVsVuln||0)*0.45+(c.detonate?1.5:0);
+  if(c.burnIfBurned)v+=(c.burnIfBurned-c.burn)*0.6;
+  return v;
 }
 function bot(frame){
   const st=frame.state;
@@ -531,12 +596,20 @@ function bot(frame){
   if(st.phase==='battle'){
     const actor=frame.turn==='agent'?'agent':'human', other=otherOf(actor);
     const myHp=st.hp[actor],oppHp=st.hp[other],oppArmor=st.armor[other];
+    const oppVuln=st.vuln?st.vuln[other]:0, myPlays=st.turnPlays?st.turnPlays[actor]:0;
     let best=frame.actions[0],bs=-1e9;
     for(const id of frame.actions){
       const c=CARD_BY_ID[id];
       let raw=c.atk||0;
+      if(c.bash)raw=st.armor[actor];
       if(c.atkRandom)raw=c.atkRandom/2+0.5;
       if(c.bonusNoArmor&&oppArmor===0)raw+=c.bonusNoArmor;
+      if(c.comboBonus&&myPlays>0)raw+=c.comboBonus;
+      if(c.lowHp&&myHp<=c.lowHp.at)raw+=c.lowHp.add;
+      if(c.execute&&oppHp<=c.execute.at)raw+=c.execute.add;
+      if(c.bonusVsVuln&&oppVuln>0)raw+=c.bonusVsVuln;
+      if(c.detonate&&st.burn&&st.burn[other]>0)raw+=st.burn[other]*c.detonate;
+      if(raw>0&&oppVuln>0)raw+=2;
       let loss=0;
       if(raw>0)loss=c.pierce?raw:Math.max(0,raw-oppArmor);
       loss=Math.min(loss,Math.max(0,oppHp));
@@ -545,6 +618,9 @@ function bot(frame){
       if(c.heal)score+=Math.min(c.heal,Math.max(0,MAX_HP-myHp))*(myHp<=12?1.5:0.8);
       score+=(c.sh||0)*0.7;
       score+=(c.burn||0)*0.8;
+      if(c.burnIfBurned&&st.burn&&st.burn[other]>0)score+=c.burnIfBurned*0.5;
+      if(c.vuln)score+=c.vuln*1.1;
+      if(c.detonate&&st.burn&&st.burn[other]>0)score+=1.2;
       if(c.extra)score+=myHp>8?1.8:-0.5;
       if(c.hpCost)score-=Math.min(c.hpCost,myHp)*(myHp<=c.hpCost+2?30:1);
       if(score>bs){bs=score;best=id}
@@ -560,7 +636,7 @@ function headerHTML(st,extra){
   if(st.phase==='draft')sub='选牌阶段 · 第 '+(st.batch+1)+' / '+BATCHES.length+' 批「'+BATCH_NAMES[st.batch]+'」';
   else if(st.phase==='battle')sub='对战阶段 · 你 '+st.hp.human+' 血 · 对手 '+st.hp.agent+' 血';
   else sub='对局结束 · 你 '+st.hp.human+' 血 · 对手 '+st.hp.agent+' 血';
-  return '<header><div class="t">星匣对决<small>20 张明牌 · 分批轮选 · 卡牌对战</small></div>'+
+  return '<header><div class="t">星匣对决<small>'+CARDS.length+' 张明牌 · 分批轮选 · 卡牌对战</small></div>'+
     '<div class="s"><span>'+sub+'</span>'+(extra?'<span>'+extra+'</span>':'')+'</div></header>';
 }
 function pcardHTML(id,opt){
@@ -601,8 +677,8 @@ function render(f,busy,live){
           '<div class="mid">'+(esc(o.label||'结算'))+' · 剩余生命 你 '+st.hp.human+' : 对手 '+st.hp.agent+'</div>'+
           '<div class="row"><button type="button" class="primary" data-act="again" style="flex:1">再来一局</button></div>'+
         '</div>'+
-        '<div class="box"><div class="hl">你的 10 张牌</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
-        '<div class="box"><div class="hl">对手的 10 张牌</div><div class="chips">'+chipsHTML(st.foeHand)+'</div></div>'+
+        '<div class="box"><div class="hl">你的 '+DECK_SIZE+' 张牌</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
+        '<div class="box"><div class="hl">对手的 '+DECK_SIZE+' 张牌</div><div class="chips">'+chipsHTML(st.foeHand)+'</div></div>'+
         logHTML(st,8)+
       '</div>';
     return;
@@ -618,13 +694,13 @@ function render(f,busy,live){
       :('<div class="thinking">'+(live?'等待对手选牌…':'对手正在思考…')+'</div>');
     board.innerHTML=headerHTML(st)+
       '<div class="scroll">'+
-        '<div class="sec"><span>你已选 <b>'+(st.yourHand.length)+' / 10</b></span><span>对手已选 <b>'+st.foeHand.length+' / 10</b></span></div>'+
+        '<div class="sec"><span>你已选 <b>'+(st.yourHand.length)+' / '+DECK_SIZE+'</b></span><span>对手已选 <b>'+st.foeHand.length+' / '+DECK_SIZE+'</b></span></div>'+
         '<div class="sec"><span>第 '+(st.batch+1)+' 批 · '+BATCH_NAMES[st.batch]+'</span><span>牌池剩余 '+st.remaining.length+' 张</span></div>'+
         '<div class="grid4">'+cards+'</div>'+
         hint+
-        '<div class="box"><div class="hl">你的牌组（'+st.yourHand.length+'/10）</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
-        '<div class="box"><div class="hl">对手已选（'+st.foeHand.length+'/10）</div><div class="chips">'+chipsHTML(st.foeHand,'对手还没选牌')+'</div></div>'+
-        '<div class="box"><div class="hl">玩法</div><p class="dim">20 张明牌分 5 批公开，每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后 1 张归对手。选满 10 张进入对战：双方 30 点生命，轮流打出一张牌；伤害先扣护甲再扣血；灼烧在目标行动前结算；先打光对方生命获胜，手牌打完后比剩余生命。</p></div>'+
+        '<div class="box"><div class="hl">你的牌组（'+st.yourHand.length+'/'+DECK_SIZE+'）</div><div class="chips">'+chipsHTML(st.yourHand)+'</div></div>'+
+        '<div class="box"><div class="hl">对手已选（'+st.foeHand.length+'/'+DECK_SIZE+'）</div><div class="chips">'+chipsHTML(st.foeHand,'对手还没选牌')+'</div></div>'+
+        '<div class="box"><div class="hl">玩法</div><p class="dim">'+CARDS.length+' 张明牌分 '+BATCHES.length+' 批公开，每批 4 张：你先选 1 张，对手选 1 张，你再选 1 张，最后 1 张归对手。选满 '+DECK_SIZE+' 张进入对战：双方 30 点生命，轮流打出一张牌；伤害先扣护甲再扣血；灼烧在目标行动前结算；先打光对方生命获胜，手牌打完后比剩余生命。配合词条：延烧（已有灼烧时更多层）、引爆（按灼烧层数追加伤害并清空）、盾击（按自己护甲造成伤害）、易伤（后续伤害牌各 +2）、连携（本回合已出过牌时增伤，可用疾风斩触发）、背水（低血增伤）、斩杀（对手低血增伤）。</p></div>'+
         logHTML(st,4)+
       '</div>';
     return;
@@ -632,11 +708,17 @@ function render(f,busy,live){
 
   /* 对战 */
   const hpBar=(hp)=>'<div class="bar"><i style="width:'+Math.max(0,Math.min(100,Math.round(hp/MAX_HP*100)))+'%"></i></div>';
-  const tags=(who,s)=>'<div class="tags">'+
-    (s.armor[who]>0?'<span class="tag sh">护甲 '+s.armor[who]+'</span>':'')+
-    (s.burn[who]>0?'<span class="tag burn">灼烧 '+s.burn[who]+'</span>':'')+
-    (!s.armor[who]&&!s.burn[who]?'<span class="tag">无状态</span>':'')+'</div>';
-  const backs=st.foeHand.slice(0,10).map(()=>'<span class="back"></span>').join('');
+  const tags=(who,s)=>{
+    const vuln=s.vuln?s.vuln[who]:0;
+    const played=s.turnPlays?s.turnPlays[who]:0;
+    return '<div class="tags">'+
+      (s.armor[who]>0?'<span class="tag sh">护甲 '+s.armor[who]+'</span>':'')+
+      (s.burn[who]>0?'<span class="tag burn">灼烧 '+s.burn[who]+'</span>':'')+
+      (vuln>0?'<span class="tag vuln">易伤 '+vuln+'</span>':'')+
+      (played>0?'<span class="tag">本回合已出 '+played+' 张</span>':'')+
+      (!s.armor[who]&&!s.burn[who]&&!vuln?'<span class="tag">无状态</span>':'')+'</div>';
+  };
+  const backs=st.foeHand.slice(0,DECK_SIZE).map(()=>'<span class="back"></span>').join('');
   const lastE=(st.log||[]).slice(-1)[0];
   const playChip=(who)=>{
     const id=st.last&&st.last[who];
