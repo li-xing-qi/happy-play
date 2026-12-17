@@ -6,7 +6,12 @@
   const validName=x=>typeof x==='string'&&/^[a-zA-Z][a-zA-Z0-9_-]{0,47}$/.test(x)
   function check(script,actions,events){
     if(!object(script)||JSON.stringify(script).length>5000||
-       Object.keys(script).some(k=>!['interval','on','rules'].includes(k)))throw Error('Expected interval, on and rules')
+       Object.keys(script).some(k=>!['interval','on','rules','tune'].includes(k)))throw Error('Expected interval, on and rules')
+    if(script.tune!==undefined){
+      if(!object(script.tune)||Object.keys(script.tune).length>30)throw Error('tune: 0 to 30 numeric fields')
+      for(const [k,v] of Object.entries(script.tune))
+        if(!validName(k)||!simple(v)||typeof v==='string'&&v.length>48)throw Error('Invalid tune: '+k)
+    }
     const {interval,on,rules}=script
     if(!Number.isInteger(interval)||interval<0||interval>300)throw Error('interval: 0 to 300 seconds')
     if(!Array.isArray(on)||on.length>30||on.some(x=>!validName(x)||(events&&!events.includes(x))))
