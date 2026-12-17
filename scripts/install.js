@@ -44,6 +44,21 @@ const release051={
 const client=require('./mcp-client')
 const root=path.resolve(__dirname,'..')
 const release060={"SKILL.md": "51846c491f14f05027406cef8bac3a4bc3fef2f07cd462d46244e80b6215abf3", "scripts/play.js": "6f320d195205e05d96ffc73a63bfe5640b25cb3c0e331927441270d4e2cac2df"}
+const release070={
+  'scripts/build.js':'89893b687403193fc25740d458d08c52f8d83bf51aeff8a37f72554e7af1283f',
+  'scripts/live-build.cjs':'a3df0690a9c3c217e808ca90a0ae20562dc0ef2a4e142a352addf03a1cec688c',
+  'examples/collector.html':'5c889879026e2a27f9efb82a52e99c76032be46f8dad965cd3f1100338bfe1fe',
+  'scripts/play.js':'65913b2bde83c119bd26b5649a1113fc18d2b24c78ab5510499831a20f1182ad',
+  'scripts/bridge.js':'11060d4f75068acecd383aeaa6262d920f152f963f74a3245eb33277330f47da',
+  'sdk/game.js':'d096ee75de52b9cce63702843ab485389a872eff04751da4b8c222daa6a6f6ca',
+  'sdk/live.js':'0c96c211752b02bc139d2fadfa02d0a5c6557c228cc098daf692e4be7a1bf9fa',
+  'examples/word-duel.html':'09ea065405e44d0d16bb8c95ee625f8d630af6c9854d1f36a5f71b4c52042c0b',
+  'game.html':'1190a52db6217e25d1bc6a26675c05964d7e3578b29ab5c2f52afa1017a0d337',
+  'collector.html':'bee2f797a50f7ffaff5dd1c7a9872ce42eb2f750b2b46f419c5661bab2a0cc76',
+  'word-duel.html':'b976a46aaaeac536843112ca1d4549826c1482070c67f726fcd83fe49f0f9b66',
+  'references/protocol.md':'a70e39ce146a2048a09c0564b5b4fc58ec8ebece836dabc3ac08939d3b779437',
+  'references/live.md':'86be98124378ff0e15c93a9923c8e65afd8d2a29e2c313c30e73a2467e79dcd5',
+}
 const portable=root
 const native=path.join(root,'dist/HappyPlay-DSH')
 const extras=['examples/word-duel.html','word-duel.html','references/art-guide.md','references/recipes.md']
@@ -71,7 +86,7 @@ function installSkill(parent){
       for(let p=path.dirname(file);p!==target;p=path.dirname(p)){
         if(fs.existsSync(p)&&fs.lstatSync(p).isSymbolicLink())throw Error('Linked directory: '+p)
       }
-      if(extras.includes(name)&&!fs.existsSync(file)&&process.argv.includes('--update')&&
+      if((extras.includes(name)||name==='package.json')&&!fs.existsSync(file)&&process.argv.includes('--update')&&
         !fs.lstatSync(file,{throwIfNoEntry:false})){
         updates.push({file,data});continue
       }
@@ -84,7 +99,7 @@ function installSkill(parent){
       }
       const current=hash(original)
       if(current===hash(data))continue
-      if(!process.argv.includes('--update')||![previous[name],waitRelease[name],release04[name],release05[name],release051[name],release060[name]].includes(current))
+      if(!process.argv.includes('--update')||![previous,waitRelease,release04,release05,release051,release060,release070].some(version=>version[name]===current))
         throw Error('Different installation exists. Preserved '+target+' ('+name+')')
       updates.push({file,data})
     }

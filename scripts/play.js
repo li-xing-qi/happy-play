@@ -80,6 +80,7 @@ async function main(){
     const view=await request(waiting?'observe':cmd,body)
     if(!view)return
     if(view.paused)view.next='已等待 5 分钟，暂停等候，保留房间。玩家操作后可以继续。'
+    if(view.rejected)view.next='页面拒绝了上个动作。检查动作和发言，使用当前 revision 修正后再提交。'
     if(waiting && !view.paused && !view.closing && (view.frame?.turn!=='over'||view.awaitingRematch) &&
         (view.frame?.turn!=='agent'||view.queued)){
       if(Date.now()<deadline)continue

@@ -17,7 +17,8 @@ const native=desktop||process.argv.includes('--native')
 const server=native?null:spawn(process.execPath,[cli,'start',game],{cwd:work,stdio:['ignore','pipe','inherit']})
 let tool,dispose,room
 async function invoke(op,other={}){
-  return JSON.parse(await tool.execute({op,room,...other},{agent:{id:'smoke'}}))
+  const result=await tool.execute({op,room,...other},{agent:{id:'smoke'}})
+  return op==='stop'?result:JSON.parse(result)
 }
 async function start(){
   if(!native)return new Promise(resolve=>server.stdout.once('data',buf=>resolve(buf.toString().trim())))
@@ -36,7 +37,7 @@ async function start(){
   room=result.room
   const file=await fetch(result.download)
   assert.match(file.headers.get('content-disposition'),/attachment/)
-  assert.equal(await file.text(),fs.readFileSync(game,'utf8'))
+  assert.equal((await file.text()).replaceAll('\r\n','\n'),fs.readFileSync(game,'utf8').replaceAll('\r\n','\n'))
   return result.url
 }
 const url=start()
@@ -136,7 +137,7 @@ async function check(){
   assert.equal(await js('lastFrame.state.score.human'),1)
   assert.ok(await js('document.documentElement.scrollWidth<=innerWidth'))
   console.log('Word duel offline reply, score and rematch passed')
-  if(native)await tool.execute({op:'stop',room})
+  if(native)await invoke('stop')
   else node('stop')
 }
 async function checkLive(){
@@ -168,15 +169,23 @@ async function checkLive(){
   assert.deepEqual((await inspect()).facts.buddy,still)
   const reply=command(third.revision,'keep','')
   await until("document.querySelector('#panel').shadowRoot.querySelector('#status').textContent==='已连接本机'")
-  await js("document.getElementById('call').click()")
+  await js("document.getElementById('pause').click();destination(45,55);document.getElementById('call').click()")
   const fourth=(await reply).frame
   assert.equal(fourth.state.triggers[0].kind,'help')
   assert.equal(fourth.state.version,2)
+  assert.equal(fourth.state.facts.paused,true)
+  await js('window.beforeReload=true')
+  await call('Page.reload')
+  await until("!window.beforeReload&&document.querySelector('#panel')?.shadowRoot?.querySelector('#status')?.textContent==='等候 AI 判断'")
+  assert.ok((await inspect()).facts.paused)
+  assert.deepEqual(await js('goal'),{x:45,y:55})
+  assert.equal(await js("document.getElementById('pause').textContent"),'继续移动')
+  console.log('Live pause and target restored after reload')
   if(process.env.HAPPYPLAY_SCREENSHOT){
     const shot=await call('Page.captureScreenshot',{format:'png'})
     fs.writeFileSync(process.env.HAPPYPLAY_SCREENSHOT,Buffer.from(shot.data,'base64'))
   }
-  if(native)await tool.execute({op:'stop',room})
+  if(native)await invoke('stop')
   else node('stop')
   await call('Emulation.setDeviceMetricsOverride',{width:375,height:812,deviceScaleFactor:1,mobile:true})
   await call('Page.navigate',{url:pathToFileURL(game).href})

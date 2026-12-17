@@ -13,6 +13,27 @@ async function load(t){
   return (args,id='a',signal)=>tool.execute(args,{agent:{id},signal})
 }
 const html='<body><img src="{{asset:medal.png}}"><!-- HAPPYPLAY --><script>/* HappyPlay() */</script></body>'
+test('stop before observe connects closes only that wait',async t=>{
+  const call=await load(t)
+  const {room}=JSON.parse(await call({op:'start',html,open:false}))
+  const original=globalThis.fetch
+  let release,entered
+  const barrier=new Promise(resolve=>release=resolve)
+  const polling=new Promise(resolve=>entered=resolve)
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    if(url.endsWith('/observe')){entered();await barrier}
+    return original(url,opts)
+  })
+  const wait=call({op:'turn',room})
+  await polling
+  await call({op:'stop',room})
+  release()
+  assert.ok(JSON.parse(await wait).closing)
+  const other=JSON.parse(await call({op:'start',html,open:false}))
+  t.mock.method(globalThis,'fetch',async()=>{throw Error('unrelated transport failure')})
+  await assert.rejects(call({op:'turn',room:other.room}),/unrelated transport failure/)
+})
+
 test('native tool loads, self-checks, isolates sessions, waits and finishes',async t=>{
   const call=await load(t)
   assert.match(await call({op:'check'}),/正常/)

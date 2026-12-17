@@ -28,7 +28,9 @@ skill=[*art,'references/gallery.html','references/assets/README.md','SKILL.md','
        'examples/collector.html','examples/collector.pilot.json','collector.html',
        'examples/word-duel.html','word-duel.html','references/art-guide.md','references/recipes.md',
        'sdk/game.js','references/protocol.md','examples/orbit.html','game.html']
+commonjs = b'{"private":true,"type":"commonjs"}\n'
 with zipfile.ZipFile(out/'happy-play-skill.zip','w',zipfile.ZIP_DEFLATED) as z:
+    z.writestr('happy-play/package.json', commonjs)
     for src in skill:
         z.write(root/src,'happy-play/'+src)
 
@@ -58,6 +60,7 @@ edits = {
 3. 若无法使用本机 Node、后台进程或回环连接，说明限制，提供对应的离线 HTML，明确此时由本地规则陪玩。不要在未接入时声称已经加入。''')
 }
 with zipfile.ZipFile(workbuddy,'w',zipfile.ZIP_DEFLATED) as z:
+    z.writestr('package.json', commonjs)
     for src in skill:
         name=src.removeprefix('references/') if src.startswith('references/assets/') else src
         if name.count('/')>1 or name in z.namelist():

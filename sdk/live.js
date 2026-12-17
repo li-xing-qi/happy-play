@@ -67,8 +67,19 @@ function panel(root,api){
       for(const item of items){
         const row=document.createElement('div'),who=document.createElement('b')
         row.className=item.who==='你'?'bubble me':'bubble'
-        who.textContent=item.who+' · '+item.time
+        who.textContent=item.who+' · '+item.time+(item.status==='pending'?' · 发送中':'')
         row.append(who,document.createTextNode(item.text))
+        if(item.status==='failed'){
+          const edit=document.createElement('button')
+          edit.type='button'
+          edit.textContent='未确认 · 重新编辑'
+          edit.onclick=()=>attempt(()=>{
+            if($('input').value)throw Error('请先保存输入框中的内容')
+            $('input').value=item.text
+            $('input').focus()
+          })
+          row.append(edit)
+        }
         list.append(row)
       }
       list.scrollTop=list.scrollHeight
@@ -92,6 +103,8 @@ window.HappyLive=function(config){
   let online=location.hostname==='127.0.0.1'&&/^\/[0-9a-f]{48}\/$/.test(location.pathname)
   let version=1,revision=-1,ready=false,closed=false,working=false,last='',lastReview=0
   let messages=[],logs=[],queue=[],timer,actor,active=Date.now(),wake,prior,ui
+  // Link a local message to its trigger by identity, including repeated text.
+  const drafts=new Map()
   const controller=new AbortController()
   const time=()=>new Date().toTimeString().slice(0,8)
   const status=()=>ui?.status(closed?'已停止':!online?'本地脚本':working?'等候 AI 判断':'已连接本机')
@@ -100,12 +113,26 @@ window.HappyLive=function(config){
     logs=logs.slice(-32)
     ui?.logs(logs)
   }
-  function message(who,text){
+  function message(who,text,trigger){
     const item={time:time(),who,text}
+    if(trigger){
+      item.status='pending'
+      drafts.set(trigger,item)
+    }
     messages.push(item)
     messages=messages.slice(-20)
     ui?.messages(messages)
     config.onMessage?.(copy(item))
+  }
+  function settle(items,failed=false){
+    for(const trigger of items){
+      const item=drafts.get(trigger)
+      if(!item)continue
+      drafts.delete(trigger)
+      if(failed)item.status='failed'
+      else delete item.status
+    }
+    ui?.messages(messages)
   }
   function replace(value){
     const next=validate(value)
@@ -125,11 +152,13 @@ window.HappyLive=function(config){
       if(i===-1){if(kind==='chat')throw Error('消息队列已满，请等候回复');return}
       queue.splice(i,1)
     }
-    queue.push({kind,time:time(),text:short(text,500)})
+    const trigger={kind,time:time(),text:short(text,500)}
+    queue.push(trigger)
     if(ready&&!working){
       clearTimeout(wake)
       wake=setTimeout(pump,kind==='chat'||kind==='manual'?0:Math.max(0,500-(Date.now()-lastReview)))
     }
+    return trigger
   }
   function emit(name,detail=''){
     if(!events.includes(name))throw Error('Unknown event: '+name)
@@ -141,8 +170,7 @@ window.HappyLive=function(config){
     const text=String(value).trim()
     if(!text||[...text].length>500)throw Error('消息应为 1 到 500 字')
     active=Date.now()
-    urgent('chat',text)
-    message('你',text)
+    message('你',text,urgent('chat',text))
     if(!online){
       const result=offlineChat?.(text,copy(script))||{}
       if(result.script)replace(result.script)
@@ -153,24 +181,42 @@ window.HappyLive=function(config){
     const res=await fetch(route,{method:'POST',headers:{'content-type':'application/json'},
       body:JSON.stringify(body),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])})
     const result=await res.json()
-    if(!res.ok)throw Error(result.error||'通信异常')
+    if(!res.ok)throw Object.assign(Error(result.error||'通信异常'),{status:res.status})
     return result
   }
-  function snapshot(triggers){
+  function snapshot(triggers,history=messages){
     return {mode:'happy-live',version,script,commands:names,events,describe,triggers,
-      facts:sense(),logs:logs.slice(-12),messages:messages.slice(-6)}
+      facts:sense(),logs:logs.slice(-12),messages:history.slice(-6)}
   }
   async function sync(turn,items=[]){
-    const state=snapshot(items)
-    const data={revision:revision+1,turn,actions:turn==='agent'?['keep','update']:[],
-      state:{...state,world:save?.()},agentState:state}
-    if(JSON.stringify(data).length>65000)throw Error('快照过大，请缩短 sense 或 save')
-    await post('sync',data)
+    // A human acknowledgement must not leak the next, still queued batch.
+    const sending=new Set(items.map(item=>drafts.get(item)))
+    const history=messages.filter(m=>!m.status||sending.has(m)).map(({who,time,text})=>({who,time,text}))
+    const state=snapshot(items,history)
+    const data=copy({revision:revision+1,turn,actions:turn==='agent'?['keep','update']:[],
+      state:{...state,world:save?.()},agentState:state})
+    // Drop redundant history first. Never truncate a trigger or the saved world.
+    const {logs,messages:recent}=data.agentState
+    while(JSON.stringify(data).length>65000){
+      if(logs.length)logs.shift()
+      else if(recent.length)recent.shift()
+      else throw Object.assign(Error('快照过大，请缩短消息、sense 或 save'),{status:413})
+    }
+    try{await post('sync',data)}
+    catch(e){
+      if(closed||e.status)throw e
+      // A lost response may still mean the frame was committed. Never replay it blindly.
+      const {frame}=await post('sync',{resume:true})
+      if(frame?.revision!==data.revision||frame.turn!==turn||
+        JSON.stringify(frame.state)!==JSON.stringify(data.state))throw e
+    }
     revision=data.revision
   }
   function fallback(e){
     if(closed)return
     online=false
+    settle(drafts.keys(),true)
+    queue=[]
     status()
     log('连接中断，本地动作继续')
     ui?.error(e.message+' · 检查房间后刷新页面')
@@ -182,7 +228,19 @@ window.HappyLive=function(config){
     const expected=version
     try{
       lastReview=Date.now()
-      if(!resuming)await sync('agent',queue.splice(0))
+      if(!resuming){
+        const batch=queue
+        queue=[]
+        try{await sync('agent',batch)}
+        catch(e){
+          if(e.status!==413)throw e
+          settle(batch,true)
+          log(e.message)
+          ui?.error(e.message)
+          return
+        }
+        settle(batch)
+      }
       while(!closed){
         const {action,closing}=await post('watch',{revision})
         if(closing)throw Error('房间已关闭')

@@ -1,8 +1,50 @@
 const http = require('node:http')
 const { randomBytes,createHash } = require('node:crypto')
 const fs=require('node:fs')
+const path=require('node:path')
 const pilot=require('../sdk/pilot.cjs')
 const key = () => randomBytes(24).toString('hex')
+
+// Publish the owner and the lock in one rename. Never remove another
+// contender's marker, even if two processes discover a crashed writer.
+function lockJournal(file){
+  if(!file)return ()=>{}
+  const lock=file+'.lock'
+  const stage=fs.mkdtempSync(lock+'-')
+  const marker=process.pid+'-'+key()
+  function remove(dir,name){
+    fs.unlinkSync(path.join(dir,name))
+    fs.rmdirSync(dir)
+  }
+  try{
+    fs.writeFileSync(path.join(stage,marker),'',{flag:'wx',mode:0o600})
+    try{fs.renameSync(stage,lock)}
+    catch(error){
+      const stat=fs.lstatSync(lock,{throwIfNoEntry:false})
+      if(!stat?.isDirectory())throw error
+      const entries=fs.readdirSync(lock)
+      const owner=entries.length===1&&/^([1-9]\d*)-[a-f0-9]{48}$/.exec(entries[0])
+      if(!owner)throw Error('Invalid checkpoint lock')
+      try{
+        process.kill(Number(owner[1]),0)
+        throw Error('Save already open')
+      }catch(e){
+        if(e.code!=='ESRCH')throw e
+      }
+      remove(lock,entries[0])
+      fs.renameSync(stage,lock)
+    }
+  }catch(e){
+    fs.rmSync(path.join(stage,marker),{force:true})
+    fs.rmdirSync(stage)
+    throw e
+  }
+  return ()=>{
+    // A host can remove its temporary data directory before disposing the room.
+    try{remove(lock,marker)}
+    catch(e){if(e.code!=='ENOENT')console.warn('Cannot release checkpoint lock:',e.code)}
+  }
+}
 
 // Each complete line is a checkpoint. A torn final line is never replayed.
 function journal(html,{file,resume}){
@@ -38,8 +80,13 @@ function journal(html,{file,resume}){
 
 function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(performance.now()),options={}) {
   const room = key(), control = key()
-  const log=journal(html,options)
+  const unlock=lockJournal(options.file)
+  let log
+  try{log=journal(html,options)}
+  catch(e){unlock();throw e}
   let {frame,pending,scratch=''}=log.last||{}
+  // Receipts only live for this connection. A resumed room gets fresh ones.
+  let receipt=pending?key():null, rejected=false
   let origin, closing = false
   let timing
   const recent=[]
@@ -57,6 +104,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
     closing = true
     clearTimeout(idle)
     notify()
+    unlock()
     server.close(onClose)
     setTimeout(() => server.closeAllConnections(), 1500).unref()
   }
@@ -70,6 +118,8 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
     function commit(nextFrame,nextPending,notes=scratch){
       try{log.save(nextFrame,nextPending,notes)}
       catch{error('Cannot save checkpoint. Check disk and permissions.',507);return false}
+      if(pending!==nextPending)receipt=nextPending?key():null
+      if(nextFrame!==frame||nextPending!==pending)rejected=false
       frame=nextFrame
       pending=nextPending
       scratch=notes
@@ -104,6 +154,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       body=JSON.parse(raw)
       if(!body || typeof body!=='object') throw Error()
     } catch {return error('Invalid JSON')}
+    if(closing)return send({closing:true,frame:null,queued:false},req.url==='/observe'||watch?200:409)
     if(page || req.url==='/action')idle.refresh()
     function wait(done,ms=20000) {
       const timer=setTimeout(finish,ms)
@@ -118,11 +169,22 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       const paused=!closing&&(frame?.turn!=='over'||awaitingRematch())&&(frame?.turn!=='agent'||!!pending)&&remaining()===0
       const visible=frame?.agentState?{revision:frame.revision,turn:frame.turn,
         actions:frame.actions,state:frame.agentState}:frame
-      send({frame:visible||null,queued:!!pending,closing,...(awaitingRematch()?{awaitingRematch:true}:{}),...(scratch?{scratch}:{}),...(paused?{paused:true}:{})})
+      send({frame:visible||null,queued:!!pending,closing,...(rejected?{rejected:true}:{}),...(awaitingRematch()?{awaitingRematch:true}:{}),...(scratch?{scratch}:{}),...(paused?{paused:true}:{})})
     }
     if(req.url==='/stats')return send({unit:'ms',recent})
     if (page) {
       if(body.resume) return send({frame:frame||null})
+      if(body.receipt!==undefined&&(!pending||body.receipt!==receipt))
+        return error('Stale action receipt',409)
+      if(body.reject===true){
+        if(!pending||body.receipt!==receipt||body.revision!==frame.revision)
+          return error('Stale rejection',409)
+        if(!commit(frame,null))return
+        rejected=true
+        timing={start:now()}
+        notify()
+        return send({ok:true})
+      }
       const {revision,turn,actions,state,agentState} = body
       if (!['human','agent','round','over'].includes(turn) || !Array.isArray(actions) ||
           (turn==='round'&&!actions.length) ||
@@ -149,7 +211,7 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
       return send({ok:true})
     }
     if(watch && frame?.turn==='agent' && body.revision===frame.revision) {
-      const result=()=>send({action:pending,closing})
+      const result=()=>send({action:pending,closing,...(receipt?{receipt}:{})})
       return pending ? result() : wait(result)
     }
     if(req.url==='/observe') {
@@ -195,10 +257,15 @@ function bridge(html, onClose = () => {}, pollMs=19000, clock=()=>Math.round(per
     error('Unknown request',404)
   })
   return new Promise((resolve,reject)=>{
-    server.on('error',reject)
+    server.on('error',e=>{
+      if(origin)return close()
+      clearTimeout(idle)
+      unlock()
+      reject(e)
+    })
     server.listen(0,'127.0.0.1',()=>{
       origin='http://127.0.0.1:'+server.address().port
-      resolve({origin,control,url:origin+'/'+room+'/',close})
+      resolve({origin,control,url:origin+'/'+room+'/',close,isClosing:()=>closing})
     })
   })
 }

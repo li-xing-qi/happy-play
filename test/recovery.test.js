@@ -88,6 +88,33 @@ test('durable moves, Unicode boundaries, private scratch, rematch and torn tail 
   await assert.rejects(async()=>bridge('different',undefined,undefined,undefined,{file,resume:true}),/original HTML/)
 })
 
+test('a rejection survives restart and an old receipt cannot cancel the correction',async t=>{
+  const file=path.join(sandbox(t),'frames.ndjson')
+  const launch=resume=>bridge('page',undefined,undefined,undefined,{file,resume})
+  let room=await launch(false)
+  t.after(()=>room.close())
+  const post=(route,body)=>fetch(new URL(route,room.url),{method:'POST',
+    headers:{'content-type':'application/json',authorization:'Bearer '+room.control},
+    body:JSON.stringify(body)})
+  const frame={turn:'agent',actions:['ask'],state:{},revision:0}
+  assert.ok((await post('sync',frame)).ok)
+  assert.ok((await post('/action',{revision:0,move:'ask'})).ok)
+  const {receipt}=await (await post('watch',{revision:0})).json()
+  const reject={revision:0,reject:true,receipt}
+  assert.equal((await post('sync',{...reject,receipt:undefined})).status,409)
+  const waiting=post('/observe',{wait:true,waitMs:1000})
+  assert.ok((await post('sync',reject)).ok)
+  assert.ok((await (await waiting).json()).rejected)
+  room.close()
+  room=await launch(true)
+  assert.equal((await (await post('/observe',{})).json()).queued,false)
+  assert.ok((await post('/action',{revision:0,move:'ask',say:'corrected'})).ok)
+  assert.equal((await post('sync',reject)).status,409)
+  const retry=await (await post('watch',{revision:0})).json()
+  assert.equal(retry.action.say,'corrected')
+  assert.ok((await post('sync',{...frame,turn:'human',revision:1,receipt:retry.receipt})).ok)
+})
+
 test('desktop restore reopens saved source without exposing scratch',async t=>{
   const {createRuntime}=await import('../dsh/index.mjs')
   const dir=sandbox(t)
@@ -96,6 +123,10 @@ test('desktop restore reopens saved source without exposing scratch',async t=>{
   const call=async args=>JSON.parse(await runtime.tool.execute({...args,open:false},{agent:{id:'tester'}}))
   const start=await call({op:'start',html:'<!-- HAPPYPLAY --><script>HappyPlay({})</script>',save:true})
   const room=start.room
+  const other=createRuntime(dir)
+  t.after(()=>other.dispose())
+  const resume=()=>other.tool.execute({op:'start',resume:start.saveId,open:false},{agent:{id:'another'}})
+  await assert.rejects(resume(),/Save already open/)
   await call({op:'scratch',room,scratch:'note'})
   runtime.dispose()
   runtime=createRuntime(dir)
@@ -103,6 +134,26 @@ test('desktop restore reopens saved source without exposing scratch',async t=>{
   assert.notEqual(restored.room,room)
   assert.equal((await call({op:'status',room:restored.room})).scratch,'note')
   assert.equal((await (await fetch(restored.url)).text()).includes('note'),false)
+  runtime.dispose()
+  assert.equal(JSON.parse(await resume()).saveId,start.saveId)
+})
+
+test('a second process cannot rotate an active checkpoint, even during resume failure',async t=>{
+  const dir=sandbox(t)
+  const file=path.join(dir,'frames.ndjson')
+  const start=(html,resume)=>bridge(html,undefined,undefined,undefined,{file,resume})
+  const room=await start('game',false)
+  t.after(room.close)
+  const script="require('./scripts/bridge')('other',undefined,undefined,undefined,{file:process.argv[1]}).then(room=>room.close())"
+  const probe=require('node:child_process').spawnSync(process.execPath,['-e',script,file],
+    {cwd:path.join(__dirname,'..'),encoding:'utf8',timeout:5000})
+  assert.notEqual(probe.status,0)
+  assert.match(probe.stderr,/Save already open/)
+  room.close()
+  await assert.rejects(async()=>start('different',true),/original HTML/)
+  const reopened=await start('game',true)
+  reopened.close()
+  assert.deepEqual(fs.readdirSync(dir),['frames.ndjson'])
 })
 
 test('CLI budget returns early and asset markers are inlined locally',async t=>{

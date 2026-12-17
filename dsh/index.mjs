@@ -137,7 +137,13 @@ export function createRuntime(dataRoot=process.env.PLUGIN_DATA||join(homedir(),'
       const deadline=Date.now()+budget
       do{
         const waitMs=Math.max(1,Math.min(19000,deadline-Date.now()))
-        view=await request(current,'/observe',{wait:true,waitMs,after:args.after},exec.signal)
+        try{
+          view=await request(current,'/observe',{wait:true,waitMs,after:args.after},exec.signal)
+        }catch(e){
+          // stop can close the listener before this poll has connected.
+          if(exec.signal?.aborted||!current.isClosing())throw e
+          view={closing:true,frame:null,queued:false}
+        }
         if(args.shortWait||view.paused||view.closing||view.frame?.turn==='over'&&!view.awaitingRematch||
           (view.frame?.turn==='agent'&&!view.queued))break
       }while(Date.now()<deadline)
@@ -146,6 +152,7 @@ export function createRuntime(dataRoot=process.env.PLUGIN_DATA||join(homedir(),'
       return JSON.stringify({room,...view,next:done?(view.closing?'房间已关闭。':'本局结束，房间仍在。再来一局时使用原链接，重开后读取 status。'):
         view.paused?'已等待 5 分钟，暂停等候，保留房间。玩家操作后可以继续。':
         view.awaitingRematch?'继续用 turn 携带 after 等待重赛。':
+        view.rejected?'页面拒绝了上个动作。检查动作和发言，使用当前 revision 修正后再提交。':
         ready&&view.frame.state.mode==='happy-live'?'查看触发原因、消息和日志，保持脚本或只回复用 keep，调整用 update 并传 pilot JSON 字符串。继续调用 turn。':
         ready?'按规则选择动作，调用 turn 并传 revision、move、say。':'继续调用 turn，只传 room 和 op，不要重复提交动作。'})
     }finally{current.waiting=false}

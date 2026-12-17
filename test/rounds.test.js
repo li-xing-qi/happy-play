@@ -31,6 +31,39 @@ test('five minute idle budget pauses, resumes and restarts on the next player tu
   assert.ok(!(await post('/observe',{})).paused)
 })
 
+test('word duel rejects punctuation and recovers from an empty agent question',{timeout:6000},async t=>{
+  const room=await bridge('word')
+  t.after(room.close)
+  const source=fs.readFileSync(__dirname+'/../examples/word-duel.html','utf8')
+  const env={location:new URL(room.url),structuredClone,AbortSignal,
+    fetch:(url,options)=>fetch(new URL(url,room.url),options)}
+  env.window=env
+  vm.createContext(env)
+  vm.runInContext(fs.readFileSync(__dirname+'/../sdk/game.js','utf8'),env)
+  const rules=source.slice(source.indexOf('const WORDS='),source.indexOf('function logHTML'))
+  const {initial,apply,observe}=vm.runInContext(rules+';({initial,apply,observe})',env)
+  assert.throws(()=>apply(initial(),'start','……'))
+  let done
+  const confirmed=new Promise(resolve=>done=resolve)
+  env.HappyPlay({initial:()=>apply(apply(initial(),'start','苹果'),'q','-|是动物吗？'),
+    apply,observe,status(){},render(frame,busy){if(!busy)done(frame)}})
+  async function control(route,body){
+    const response=await fetch(room.origin+'/'+route,{method:'POST',body:JSON.stringify(body),
+      headers:{'content-type':'application/json',authorization:'Bearer '+room.control}})
+    assert.ok(response.ok)
+    return response.json()
+  }
+  const read=()=>control('observe',{wait:true,waitMs:1500})
+  const {revision}= (await read()).frame
+  await control('action',{revision,move:'q'})
+  const retry=await read()
+  assert.equal(retry.frame.revision,revision)
+  assert.ok(retry.rejected&&!retry.queued)
+  await control('action',{revision,move:'q',say:'U|能吃吗？'})
+  assert.equal((await confirmed).revision,revision+1)
+  assert.equal((await confirmed).state.log.length,2)
+})
+
 test('SDK keeps a text session open for two rounds and sends only the chosen agent view',async t=>{
   const room=await bridge('page')
   t.after(room.close)

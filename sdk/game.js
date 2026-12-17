@@ -62,7 +62,7 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
     draw()
     status(e.message+' · 请刷新或切换到离线模式')
   }
-  async function run(current,resumed=false,reset=false) {
+  async function run(current,resumed=false,reset=false,receipt) {
     const id=++generation
     frame=current
     busy=true
@@ -70,7 +70,7 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
     try{
       if(live && !resumed){
         const snapshot=observe?{...frame,agentState:observe(structuredClone(frame))}:frame
-        await post('sync',reset?{...snapshot,reset:true}:snapshot)
+        await post('sync',reset?{...snapshot,reset:true}:{...snapshot,receipt})
       }
       if(id!==generation)return
       if(!live && saveKey)try{localStorage.setItem(saveKey,JSON.stringify(frame))}catch{}
@@ -90,10 +90,20 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
         return
       }
       while(id===generation){
-        const {action,closing}=await post('watch',{revision:frame.revision})
+        const {action,closing,receipt}=await post('watch',{revision:frame.revision})
         if(id!==generation)return
         if(closing)throw Error('连接已关闭')
-        if(action && action.revision===frame.revision)return run(next(action.move,action.say))
+        if(!action||action.revision!==frame.revision)continue
+        let result
+        try{result=next(action.move,action.say)}
+        catch(e){
+          // Only rule failures reject a move. An uncertain sync must not undo it.
+          if(!receipt)throw e
+          await post('sync',{revision:frame.revision,reject:true,receipt})
+          if(id===generation)status('动作无效，等待 Agent 修正…')
+          continue
+        }
+        return run(result,false,false,receipt)
       }
     }catch(e){if(id===generation)failed(e)}
   }

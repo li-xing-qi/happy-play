@@ -140,7 +140,7 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
     draw()
     status(e.message+' · 请刷新或切换到离线模式')
   }
-  async function run(current,resumed=false,reset=false) {
+  async function run(current,resumed=false,reset=false,receipt) {
     const id=++generation
     frame=current
     busy=true
@@ -148,7 +148,7 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
     try{
       if(live && !resumed){
         const snapshot=observe?{...frame,agentState:observe(structuredClone(frame))}:frame
-        await post('sync',reset?{...snapshot,reset:true}:snapshot)
+        await post('sync',reset?{...snapshot,reset:true}:{...snapshot,receipt})
       }
       if(id!==generation)return
       if(!live && saveKey)try{localStorage.setItem(saveKey,JSON.stringify(frame))}catch{}
@@ -168,10 +168,20 @@ window.HappyPlay = function({initial, render, apply, bot, status, saveKey, obser
         return
       }
       while(id===generation){
-        const {action,closing}=await post('watch',{revision:frame.revision})
+        const {action,closing,receipt}=await post('watch',{revision:frame.revision})
         if(id!==generation)return
         if(closing)throw Error('连接已关闭')
-        if(action && action.revision===frame.revision)return run(next(action.move,action.say))
+        if(!action||action.revision!==frame.revision)continue
+        let result
+        try{result=next(action.move,action.say)}
+        catch(e){
+          // Only rule failures reject a move. An uncertain sync must not undo it.
+          if(!receipt)throw e
+          await post('sync',{revision:frame.revision,reject:true,receipt})
+          if(id===generation)status('动作无效，等待 Agent 修正…')
+          continue
+        }
+        return run(result,false,false,receipt)
       }
     }catch(e){if(id===generation)failed(e)}
   }
@@ -299,7 +309,7 @@ function apply(frame,move,say){
 
   if(st.phase==='setup'){
     if(move!=='start')throw Error('无效动作');
-    if(!body)throw Error('先写下你想让我猜的词');
+    if(!norm(body))throw Error('谜底需要包含文字，不能只填空格或标点');
     if(body.length>8)throw Error('换个短点的词');
     st.humanWord=body;
     st.phase='play';st.log=[];st.pending=null;st.roundResult=null;
@@ -453,7 +463,8 @@ function render(f,busy,live){
     panel+='<div class="row"><input id="w" maxlength="60" placeholder="'+(need?'答完，再问一句或直接猜词':'问一句「是/否」问题，或直接猜词')+'" value="'+esc(draft||'')+'"></div>'+
       '<div class="row"><button class="primary" data-act="q" style="flex:1">提问</button><button class="warn" data-act="g" style="flex:1">猜词</button></div>';
   }else{
-    panel+='<div class="wait">等待对手行动…</div>';
+    panel+='<div class="wait">等待对手行动…'+
+      (live&&f.turn==='agent'?'<button class="ghost" data-act="offline">切换离线陪玩</button>':'')+'</div>';
   }
 
   board.innerHTML=head(st)+
@@ -473,6 +484,7 @@ document.getElementById('app').addEventListener('click',e=>{
   if(!b||b.disabled)return;
   if(b.dataset.ans){humanAns=b.dataset.ans;render(lastFrame,false,liveMode);return;}
   const act=b.dataset.act;
+  if(act==='offline'){game.offline();return;}
   if(act==='rand'){draft=pickWord([]);render(lastFrame,false,liveMode);return;}
   if(act==='again'){draft='';humanAns='-';game.reset();return;}
   if(act==='start'||act==='q'||act==='g'){

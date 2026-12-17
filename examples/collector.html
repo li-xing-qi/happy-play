@@ -53,12 +53,13 @@ button:hover{background:#d9edde}#call{background:#176457;color:white}
 <aside id="panel"></aside>
 </div>
 </main>
+<!-- HAPPYPLAY:pilot -->
 <!-- HAPPYPLAY -->
 <script>
 const el=id=>document.getElementById(id)
 const depot={x:50,y:50},spawn=[[22,26],[46,23],[78,32],[72,69],[41,78],[20,62]]
 const player={x:29,y:42,cargo:0},buddy={x:67,y:49,cargo:0}
-let parcels=[],delivered=0,goal=null,paused=false,task='准备出发',nextBatch=0
+let parcels=[],delivered=0,goal=null,paused=false,task='准备出发',nextBatch=0,pausedAt=0
 const dist=(a,b)=>Math.hypot(a.x-b.x,(a.y-b.y)/1.48)
 function place(node,p){node.style.left=p.x+'%';node.style.top=p.y+'%'}
 function refill(){
@@ -81,6 +82,7 @@ function draw(){
   el('mine').textContent=player.cargo+'/3'
   el('theirs').textContent=buddy.cargo+'/3'
   el('task').textContent=paused?'已暂停':task
+  el('pause').textContent=paused?'继续移动':'暂停移动'
   el('target').hidden=!goal
   if(goal)place(el('target'),goal)
 }
@@ -123,11 +125,16 @@ const live=HappyLive({
   describe:'你是小羽。collect 走向最近的包裹，deliver 回邮局卸货，follow 跟玩家，stay 原地等待。cargo 是你的负重，上限 3。available 是场上包裹数。玩家说话时简短回答，需要改变行为时才更新策略。',
   sense:()=>({cargo:buddy.cargo,available:parcels.length,player:compact(player),buddy:compact(buddy),delivered,paused,task}),
   commands:Object.fromEntries(Object.keys(labels).map(k=>[k,()=>perform(k)])),
-  save:()=>({player,buddy,parcels,delivered}),
+  save:()=>({player,buddy,parcels,delivered,paused,goal,task,
+    refillMs:nextBatch?Math.max(0,nextBatch-(paused?pausedAt:Date.now())):null}),
   restore:s=>{
     Object.assign(player,s.player);Object.assign(buddy,s.buddy)
-    parcels=s.parcels;delivered=s.delivered;items();draw()
-    if(!parcels.length&&!player.cargo&&!buddy.cargo)nextBatch=Date.now()+2500
+    parcels=s.parcels;delivered=s.delivered
+    paused=s.paused===true;goal=s.goal??null;task=s.task??task
+    const now=Date.now()
+    pausedAt=paused?now:0
+    nextBatch=(!parcels.length&&!player.cargo&&!buddy.cargo)?now+(s.refillMs??2500):0
+    items();draw()
   },
   offlineChat(text,script){
     if(/捡|收集|送货/.test(text))return {say:'出发！',script:{...script,rules:structuredClone(HappyPilotDefaults.rules)}}
@@ -153,8 +160,9 @@ el('call').onclick=()=>{
 }
 el('pause').onclick=()=>{
   live.activity()
+  if(!paused)pausedAt=Date.now()
+  else if(nextBatch)nextBatch+=Date.now()-pausedAt
   paused=!paused
-  el('pause').textContent=paused?'继续移动':'暂停移动'
   draw()
 }
 window.addEventListener('keydown',e=>{
